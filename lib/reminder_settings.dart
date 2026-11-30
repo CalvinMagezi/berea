@@ -27,7 +27,15 @@ class ReminderSettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (state.reminderPlatform == null) return const SizedBox.shrink();
+    final platform = state.reminderPlatform;
+    if (platform == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) => _section(context, platform),
+    );
+  }
+
+  Widget _section(BuildContext context, ReminderPlatform platform) {
     final r = state.reminder;
     final muted = TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant);
     return Column(
@@ -35,6 +43,7 @@ class ReminderSettingsSection extends StatelessWidget {
       children: [
         const Divider(height: 24),
         Text('Daily prayer', style: Theme.of(context).textTheme.titleSmall),
+        if (state.remindersBlocked) _BlockedNotice(platform: platform),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Verse of the day'),
@@ -51,7 +60,7 @@ class ReminderSettingsSection extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: Text('At ${reminderTimeLabel(r.minutes)}'),
             subtitle: Text(
-              r.referenceOnly ? 'The reference only on the lock screen' : 'The verse and prayer',
+              r.referenceOnly ? 'The reference only on the lock screen' : 'The verse',
               style: muted,
             ),
             trailing: TextButton(
@@ -60,6 +69,53 @@ class ReminderSettingsSection extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Said when a reminder is on and the system is not letting Berea notify, which looks from outside
+/// exactly like a reminder that works. The button goes to where it can be switched back on.
+class _BlockedNotice extends StatelessWidget {
+  final ReminderPlatform platform;
+  const _BlockedNotice({required this.platform});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 8, bottom: 4),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.notifications_off_outlined, size: 20, color: scheme.onErrorContainer),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Notifications are switched off for Berea in your device settings, so no '
+                  'reminder will arrive until they are on again.',
+                  style: TextStyle(color: scheme.onErrorContainer),
+                ),
+              ),
+            ],
+          ),
+          if (platform.canOpenSystemSettings)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: platform.openSystemSettings,
+                child: const Text('Open settings'),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -130,7 +186,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
           Text('Verse of the day', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
-            "The first verse of today's reading in the plan you started, at the time you choose. Set on this device; nothing is sent.",
+            'The verse of the day, at the time you choose. Set on this device; nothing is sent.',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 18),
@@ -158,7 +214,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
           const SizedBox(height: 8),
           SegmentedButton<bool>(
             segments: const [
-              ButtonSegment(value: false, label: Text('Verse and prayer')),
+              ButtonSegment(value: false, label: Text('The verse')),
               ButtonSegment(value: true, label: Text('Reference only')),
             ],
             selected: {_referenceOnly},

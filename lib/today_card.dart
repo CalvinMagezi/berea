@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
 import 'plans.dart';
+import 'reminder_settings.dart' show deniedMessage, showReminderSheet;
 import 'theme.dart';
 import 'today.dart';
 
@@ -177,6 +178,7 @@ class _TodayCardState extends State<TodayCard> {
             Divider(height: 1, color: scheme.outline.withValues(alpha: 0.2)),
           ],
           _planRow(scheme),
+          _ReminderNudge(state: state),
         ],
       ),
     );
@@ -215,6 +217,75 @@ class _TodayCardState extends State<TodayCard> {
 
   /// Small counts in words, as the card's line is drawn: "Three to choose from".
   static const _countWords = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
+}
+
+/// Offers the daily notification under the verse, where the reader has just seen what it would
+/// bring, until they turn it on or say Not now. It is off until chosen and set on this device, so
+/// this is the only place it is asked for.
+class _ReminderNudge extends StatelessWidget {
+  final AppState state;
+  const _ReminderNudge({required this.state});
+
+  Future<void> _turnOn(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final denied = await showReminderSheet(context, state, changing: false);
+    if (denied == true) messenger.showSnackBar(const SnackBar(content: Text(deniedMessage)));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: state,
+    builder: (context, _) {
+      if (!state.showReminderNudge) return const SizedBox.shrink();
+      final scheme = Theme.of(context).colorScheme;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Divider(height: 1, color: scheme.outline.withValues(alpha: 0.2)),
+          Padding(
+            padding: const EdgeInsets.only(top: 12, right: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.notifications_none, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Get this verse each morning', style: Theme.of(context).textTheme.bodyLarge),
+                      Text(
+                        'A notification on this device. Nothing is sent anywhere.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(onPressed: state.dismissReminderNudge, child: const Text('Not now')),
+                  FilledButton.tonal(
+                    onPressed: () => _turnOn(context),
+                    child: const Text('Turn on'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// The quiet line above the verse the reader stopped at in an earlier session.

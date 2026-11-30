@@ -6,6 +6,7 @@ import 'package:berea/daily_practices.dart';
 import 'package:berea/daily_reminder.dart';
 import 'package:berea/reminder_settings.dart';
 import 'package:berea/theme.dart';
+import 'package:berea/today_card.dart';
 import 'package:berea_harness/berea_harness.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +21,15 @@ class FakePlatform implements ReminderPlatform {
   var failToSchedule = false;
   var enabled = true;
   var asked = 0;
+  var opened = 0;
+  var canOpen = true;
   List<ReminderMessage> scheduled = [];
+
+  @override
+  bool get canOpenSystemSettings => canOpen;
+
+  @override
+  Future<void> openSystemSettings() async => opened++;
 
   @override
   Future<bool> allowed() async {
@@ -377,6 +386,64 @@ void main() {
     });
   });
 
+  group('when the system will not let Berea notify', () {
+    test('a reminder that is on is known to be blocked, and unblocked once allowed', () async {
+      final p = FakePlatform();
+      final s = await open(prefs: {'reminderOn': true}, platform: p);
+      await s.syncReminder();
+      expect(s.remindersBlocked, isFalse);
+      expect(p.scheduled.length, reminderDaysAhead);
+
+      p.enabled = false;
+      await s.syncReminder();
+      expect(s.remindersBlocked, isTrue);
+      expect(p.scheduled, isEmpty);
+
+      p.enabled = true;
+      await s.syncReminder();
+      expect(s.remindersBlocked, isFalse);
+      expect(p.scheduled.length, reminderDaysAhead);
+    });
+
+    test('a daily practice that is on is blocked the same way', () async {
+      final p = FakePlatform()..enabled = false;
+      final s = await open(
+        prefs: {'reflectionReminderOn': true, 'reflectionReminderMinutes': 1260},
+        platform: p,
+      );
+      await s.syncReminder();
+      expect(s.remindersBlocked, isTrue);
+    });
+
+    test('with nothing on there is nothing to be blocked', () async {
+      final p = FakePlatform()..enabled = false;
+      final s = await open(platform: p);
+      await s.syncReminder();
+      expect(s.remindersBlocked, isFalse);
+    });
+
+    test('turning the last reminder off clears the notice', () async {
+      final p = FakePlatform();
+      final s = await open(prefs: {'reminderOn': true}, platform: p);
+      p.enabled = false;
+      await s.syncReminder();
+      expect(s.remindersBlocked, isTrue);
+      await s.turnOffReminder();
+      expect(s.remindersBlocked, isFalse);
+    });
+
+    test('listeners hear when it changes, and only when it does', () async {
+      final p = FakePlatform();
+      final s = await open(prefs: {'reminderOn': true}, platform: p);
+      var heard = 0;
+      s.addListener(() => heard++);
+      p.enabled = false;
+      await s.syncReminder();
+      await s.syncReminder();
+      expect(heard, 1);
+    });
+  });
+
   group('the settings section', () {
     Future<void> pump(WidgetTester tester, AppState s, List<String> said) async {
       tester.view.physicalSize = const Size(420, 900);
@@ -447,6 +514,157 @@ void main() {
       await tester.pumpAndSettle();
       expect(s.reminder.minutes, 480);
       expect(p.scheduled.first.when.hour, 8);
+    });
+
+    testWidgets('a blocked reminder says so and Open settings goes to the system', (tester) async {
+      final p = FakePlatform()..enabled = false;
+      final s = (await tester.runAsync(() async {
+        final s = await open(prefs: {'reminderOn': true}, platform: p);
+        await s.syncReminder();
+        return s;
+      }))!;
+      await pump(tester, s, []);
+      expect(find.textContaining('switched off for Berea'), findsOneWidget);
+      await tester.tap(find.text('Open settings'));
+      expect(p.opened, 1);
+    });
+
+    testWidgets('the notice goes once notifications are allowed again', (tester) async {
+      final p = FakePlatform()..enabled = false;
+      final s = (await tester.runAsync(() async {
+        final s = await open(prefs: {'reminderOn': true}, platform: p);
+        await s.syncReminder();
+        return s;
+      }))!;
+      await pump(tester, s, []);
+      expect(find.textContaining('switched off for Berea'), findsOneWidget);
+      p.enabled = true;
+      await tester.runAsync(s.syncReminder);
+      await tester.pump();
+      expect(find.textContaining('switched off for Berea'), findsNothing);
+    });
+
+    testWidgets('with no page to open, the notice has no button', (tester) async {
+      final p = FakePlatform()
+        ..enabled = false
+        ..canOpen = false;
+      final s = (await tester.runAsync(() async {
+        final s = await open(prefs: {'reminderOn': true}, platform: p);
+        await s.syncReminder();
+        return s;
+      }))!;
+      await pump(tester, s, []);
+      expect(find.textContaining('switched off for Berea'), findsOneWidget);
+      expect(find.text('Open settings'), findsNothing);
+    });
+
+    testWidgets('a working reminder shows no notice', (tester) async {
+      final p = FakePlatform();
+      final s = (await tester.runAsync(() async {
+        final s = await open(prefs: {'reminderOn': true}, platform: p);
+        await s.syncReminder();
+        return s;
+      }))!;
+      await pump(tester, s, []);
+      expect(find.textContaining('switched off for Berea'), findsNothing);
+    });
+
+    testWidgets('the sheet and the section say only the verse, never a prayer', (tester) async {
+      final p = FakePlatform();
+      final s = (await tester.runAsync(() => open(platform: p)))!;
+      await pump(tester, s, []);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('The verse'), findsOneWidget);
+      expect(find.text('Verse and prayer'), findsNothing);
+      expect(find.textContaining('plan you started'), findsNothing);
+    });
+  });
+
+  group('the daily verse notification offered on the verse card', () {
+    Future<void> pumpCard(WidgetTester tester, AppState s) async {
+      tester.view.physicalSize = const Size(420, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: bereaTheme(Brightness.light),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: TodayCard(state: s, full: true, onFull: (_) {}),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // The sheet is a modal over the card, so its Turn on is the one inside the bottom sheet.
+    Finder sheetButton(String label) =>
+        find.descendant(of: find.byType(BottomSheet), matching: find.text(label));
+
+    testWidgets('is offered where notifications can be scheduled and are off', (tester) async {
+      final s = (await tester.runAsync(() => open(platform: FakePlatform())))!;
+      await pumpCard(tester, s);
+      expect(find.text('Get this verse each morning'), findsOneWidget);
+    });
+
+    testWidgets('is not offered where notifications cannot be scheduled', (tester) async {
+      final s = (await tester.runAsync(open))!;
+      await pumpCard(tester, s);
+      expect(find.text('Get this verse each morning'), findsNothing);
+    });
+
+    testWidgets('is not offered once the reminder is on', (tester) async {
+      final s = (await tester.runAsync(
+        () => open(prefs: {'reminderOn': true}, platform: FakePlatform()),
+      ))!;
+      await pumpCard(tester, s);
+      expect(find.text('Get this verse each morning'), findsNothing);
+    });
+
+    testWidgets('Turn on opens the time sheet, schedules, and the offer goes', (tester) async {
+      final p = FakePlatform();
+      final s = (await tester.runAsync(() => open(platform: p)))!;
+      await pumpCard(tester, s);
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your device will ask to allow notifications from Berea.'), findsOneWidget);
+      await tester.tap(sheetButton('Turn on'));
+      await tester.pumpAndSettle();
+      expect(p.asked, 1);
+      expect(s.reminder.on, isTrue);
+      expect(p.scheduled.length, reminderDaysAhead);
+      expect(find.text('Get this verse each morning'), findsNothing);
+    });
+
+    testWidgets('a refusal says how to allow it and keeps the offer', (tester) async {
+      final p = FakePlatform()..granted = false;
+      final s = (await tester.runAsync(() => open(platform: p)))!;
+      await pumpCard(tester, s);
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
+      await tester.tap(sheetButton('Turn on'));
+      await tester.pumpAndSettle();
+      expect(find.text(deniedMessage), findsOneWidget);
+      expect(s.reminder.on, isFalse);
+      expect(find.text('Get this verse each morning'), findsOneWidget);
+    });
+
+    testWidgets('Not now puts it away for good', (tester) async {
+      final p = FakePlatform();
+      final s = (await tester.runAsync(() => open(platform: p)))!;
+      await pumpCard(tester, s);
+      await tester.tap(find.text('Not now'));
+      await tester.pump();
+      expect(find.text('Get this verse each morning'), findsNothing);
+      expect(p.asked, 0);
+      expect(s.reminder.on, isFalse);
+      expect(s.showReminderNudge, isFalse);
+      // It is remembered: a fresh start with the same saved choices does not offer it again.
+      final again = (await tester.runAsync(
+        () => open(prefs: {'reminderNudgeDismissed': true}, platform: FakePlatform()),
+      ))!;
+      expect(again.showReminderNudge, isFalse);
     });
   });
 }

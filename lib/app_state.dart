@@ -525,6 +525,29 @@ class AppState extends ChangeNotifier {
   /// How notifications are scheduled here; null where they are not offered, and in tests.
   ReminderPlatform? reminderPlatform;
 
+  /// A reminder is on but the system is not letting Berea notify, so nothing will arrive. Read
+  /// whenever the reminders are scheduled: when Berea opens and each time it comes back to the
+  /// front, so it clears once the person allows them again.
+  bool remindersBlocked = false;
+
+  void _setBlocked(bool blocked) {
+    if (blocked == remindersBlocked) return;
+    remindersBlocked = blocked;
+    notifyListeners();
+  }
+
+  static const _nudgeDismissedKey = 'reminderNudgeDismissed';
+
+  /// Whether the verse of the day's card should offer the daily notification: it can be scheduled
+  /// here, it is not on, and the reader has not said Not now.
+  bool get showReminderNudge =>
+      reminderPlatform != null && !reminder.on && !(prefs.getBool(_nudgeDismissedKey) ?? false);
+
+  Future<void> dismissReminderNudge() async {
+    await prefs.setBool(_nudgeDismissedKey, true);
+    notifyListeners();
+  }
+
   /// Turns the daily notification on at [minutes], asking to allow notifications first. False
   /// when the person says no or there is nothing to schedule with; nothing is changed then.
   Future<bool> turnOnReminder(int minutes, {required bool referenceOnly}) => _reminderRun(() async {
@@ -644,13 +667,17 @@ class AppState extends ChangeNotifier {
     // None on schedules nothing: turning off already cancelled, and the plugin is not loaded
     // for readers who never turned one on.
     if (!readingNow.on && !practicesNow.values.any((r) => r.on)) {
+      _setBlocked(false);
       if (clearWhenNoneOn) await platform.replaceAll(const []);
       return;
     }
     if (!await platform.allowed()) {
+      // Still on in Settings, so the reader is told why nothing arrives rather than left to wonder.
+      _setBlocked(true);
       await platform.replaceAll(const []);
       return;
     }
+    _setBlocked(false);
     final now = DateTime.now();
     await platform.replaceAll([
       ...buildReminders(

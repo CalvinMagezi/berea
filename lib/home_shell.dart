@@ -100,8 +100,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _openSearch() => _select(HomeTab.search);
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {    // A day or more may have passed: schedule the next days of notifications again.
-    if (state == AppLifecycleState.resumed) unawaited(widget.state.syncReminder());
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // A day or more may have passed: schedule the next days of notifications again.
+    unawaited(widget.state.syncReminder());
+    // Back from the installer, or from anywhere: the update bar follows what is installed now.
+    unawaited(widget.state.updates.reconcile());
   }
 
   @override

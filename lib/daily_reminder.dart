@@ -55,6 +55,13 @@ abstract class ReminderPlatform {
 
   /// Drops every scheduled notification and schedules [messages].
   Future<void> replaceAll(List<ReminderMessage> messages);
+
+  /// Whether [openSystemSettings] can take the person to where notifications are switched on.
+  bool get canOpenSystemSettings;
+
+  /// Opens the system's notification settings for Berea. Nothing happens where there is no such
+  /// page to open.
+  Future<void> openSystemSettings();
 }
 
 /// The notifications for the next [days] days from [now]. Each shows that day's verse of the day,

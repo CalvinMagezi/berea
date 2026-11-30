@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:berea/app_update.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _sha = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
@@ -173,6 +177,216 @@ void main() {
       await s.setCheckOnOpen(false);
       expect(s.available, isNull);
       expect(s.checkOnOpen, isFalse);
+    });
+  });
+
+  group('installing and coming back', () {
+    late Directory cache;
+    var installed = '0.9.0';
+    var installerSays = 'started';
+    var versionReads = 0;
+    Completer<void>? holdDownload;
+    Completer<AppVersion?>? gateVersion;
+    Object? downloadFails;
+
+    setUp(() {
+      cache = Directory.systemTemp.createTempSync('berea-update');
+      installed = '0.9.0';
+      installerSays = 'started';
+      versionReads = 0;
+      holdDownload = null;
+      gateVersion = null;
+      downloadFails = null;
+    });
+    tearDown(() => cache.deleteSync(recursive: true));
+
+    Future<UpdateService> offered() async {
+      SharedPreferences.setMockInitialValues({});
+      final s = UpdateService(
+        await SharedPreferences.getInstance(),
+        supported: true,
+        currentVersion: () async {
+          versionReads++;
+          return gateVersion?.future ?? AppVersion.tryParse(installed);
+        },
+        newClient: () => MockClient((_) async => http.Response(_release('v0.9.1'), 200)),
+        cacheDir: () async => cache,
+        download: (release, file, onProgress) async {
+          await holdDownload?.future;
+          if (downloadFails != null) throw downloadFails!;
+          file.writeAsBytesSync([1, 2, 3]);
+          onProgress(3, 3);
+        },
+        install: (path) async => installerSays,
+      );
+      await s.check();
+      versionReads = 0;
+      return s;
+    }
+
+    test('with the installer open the bar does not offer the same update again', () async {
+      final s = await offered();
+      await s.update();
+      expect(s.stage, UpdateStage.installing, reason: 'not back to idle behind the installer');
+      expect(s.available, isNotNull);
+    });
+
+    test('back in front after the update went in, the bar goes', () async {
+      final s = await offered();
+      await s.update();
+      installed = '0.9.1';
+      await s.reconcile();
+      expect(s.available, isNull);
+      expect(s.stage, UpdateStage.idle);
+    });
+
+    test('back in front with the installer closed, Update comes back', () async {
+      final s = await offered();
+      await s.update();
+      await s.reconcile();
+      expect(s.available?.version.toString(), '0.9.1');
+      expect(s.stage, UpdateStage.idle);
+    });
+
+    test('a newer version than the one offered also clears the bar', () async {
+      final s = await offered();
+      installed = '0.9.2';
+      await s.reconcile();
+      expect(s.available, isNull);
+    });
+
+    test('with nothing offered it reads nothing and changes nothing', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = UpdateService(
+        await SharedPreferences.getInstance(),
+        supported: true,
+        currentVersion: () async {
+          versionReads++;
+          return AppVersion.tryParse(installed);
+        },
+      );
+      await s.reconcile();
+      expect(versionReads, 0);
+      expect(s.stage, UpdateStage.idle);
+    });
+
+    test('while a download runs it leaves the download alone', () async {
+      final s = await offered();
+      holdDownload = Completer<void>();
+      final running = s.update();
+      await Future<void>.delayed(Duration.zero);
+      expect(s.stage, UpdateStage.downloading);
+      installed = '0.9.1';
+      await s.reconcile();
+      expect(s.stage, UpdateStage.downloading);
+      expect(s.available, isNotNull);
+      holdDownload!.complete();
+      await running;
+    });
+
+    test('a download started while the version is being read is not undone', () async {
+      final s = await offered();
+      gateVersion = Completer<AppVersion?>();
+      final back = s.reconcile(); // waiting on Android for the version
+      holdDownload = Completer<void>();
+      final running = s.update(); // the reader taps Update in the meantime
+      await Future<void>.delayed(Duration.zero);
+      expect(s.stage, UpdateStage.downloading);
+      gateVersion!.complete(AppVersion.tryParse('0.9.1'));
+      await back;
+      expect(s.stage, UpdateStage.downloading);
+      expect(s.available, isNotNull);
+      holdDownload!.complete();
+      await running;
+    });
+
+    test('needing permission to install stays a failure in words the reader can use', () async {
+      final s = await offered();
+      installerSays = 'needsPermission';
+      await s.update();
+      expect(s.stage, UpdateStage.failed);
+      expect(s.failure, contains('Allow Berea'));
+      await s.reconcile();
+      expect(s.stage, UpdateStage.failed, reason: 'nothing was installed, so the way on stays');
+    });
+
+    test('a download that does not match says so and offers a retry', () async {
+      final s = await offered();
+      downloadFails = const FormatException('hash');
+      await s.update();
+      expect(s.stage, UpdateStage.failed);
+      expect(s.failure, contains('did not match'));
+    });
+
+    test('a cleared update cannot be started again from a stale tap', () async {
+      final s = await offered();
+      installed = '0.9.1';
+      await s.reconcile();
+      await s.update();
+      expect(s.stage, UpdateStage.idle);
+    });
+  });
+
+  group('the installed version', () {
+    const channel = MethodChannel('berea/app');
+    TestWidgetsFlutterBinding.ensureInitialized();
+
+    Future<UpdateService> service() async {
+      SharedPreferences.setMockInitialValues({});
+      return UpdateService(
+        await SharedPreferences.getInstance(),
+        supported: true,
+        newClient: () => MockClient((_) async => http.Response(_release('v0.9.1'), 200)),
+      );
+    }
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    test('is asked of Android each time, so a finished update is seen', () async {
+      var answer = '0.9.0';
+      var asked = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async {
+          expect(call.method, 'versionName');
+          asked++;
+          return answer;
+        },
+      );
+      PackageInfo.setMockInitialValues(
+        appName: 'Berea',
+        packageName: 'com.magezi.berea',
+        version: '0.9.0',
+        buildNumber: '900',
+        buildSignature: '',
+      );
+      final s = await service();
+      await s.check();
+      expect(s.available?.version.toString(), '0.9.1');
+      answer = '0.9.1';
+      await s.reconcile();
+      expect(s.available, isNull, reason: 'package_info would still say 0.9.0 here');
+      expect(asked, 2);
+    });
+
+    test('falls back to the package info where Android does not answer', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async => throw MissingPluginException(),
+      );
+      PackageInfo.setMockInitialValues(
+        appName: 'Berea',
+        packageName: 'com.magezi.berea',
+        version: '0.9.1',
+        buildNumber: '901',
+        buildSignature: '',
+      );
+      final s = await service();
+      expect(await s.check(), contains('newest'));
+      expect(s.available, isNull);
     });
   });
 }

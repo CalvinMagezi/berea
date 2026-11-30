@@ -141,6 +141,9 @@ class UpdateService extends ChangeNotifier {
   final Future<Directory> Function() cacheDir;
   final Future<String?> Function(String path) install;
 
+  /// Fetches [release]'s file into the given file and checks it against the published checksum.
+  final Future<void> Function(ReleaseInfo release, File file, ByteProgress onProgress) download;
+
   UpdateService(
     this.prefs, {
     bool? supported,
@@ -149,12 +152,14 @@ class UpdateService extends ChangeNotifier {
     DateTime Function()? now,
     Future<Directory> Function()? cacheDir,
     Future<String?> Function(String path)? install,
+    Future<void> Function(ReleaseInfo release, File file, ByteProgress onProgress)? download,
   }) : supported = supported ?? (!kIsWeb && Platform.isAndroid),
        currentVersion = currentVersion ?? _installedVersion,
        newClient = newClient ?? http.Client.new,
        now = now ?? DateTime.now,
        cacheDir = cacheDir ?? getTemporaryDirectory,
-       install = install ?? _installApk;
+       install = install ?? _installApk,
+       download = download ?? _downloadRelease;
 
   /// Whether Berea looks when it opens. On until the reader turns it off.
   bool get checkOnOpen => prefs.getBool(_updateKeyOn) ?? true;
@@ -229,6 +234,25 @@ class UpdateService extends ChangeNotifier {
     }
   }
 
+  /// Berea is in front again, perhaps back from the installer. What the bar remembers is only
+  /// what was true when it was drawn, so this looks at what is really installed now: if that is
+  /// the offered release or newer, the bar goes; if the installer was closed without installing,
+  /// the Update button comes back.
+  Future<void> reconcile() async {
+    if (_available == null || _stage == UpdateStage.downloading) return;
+    final mine = await currentVersion();
+    final release = _available;
+    // The reader may have tapped Update, or a check may have run, while the version was read.
+    if (release == null || _stage == UpdateStage.downloading) return;
+    if (mine != null && release.version.compareTo(mine) <= 0) {
+      _available = null;
+      failure = null;
+      _set(UpdateStage.idle);
+    } else if (_stage == UpdateStage.installing) {
+      _set(UpdateStage.idle);
+    }
+  }
+
   /// Puts the bar away until a newer release than this one comes out.
   Future<void> later() async {
     final a = _available;
@@ -251,17 +275,10 @@ class UpdateService extends ChangeNotifier {
         if (old is File) old.deleteSync();
       }
       final file = File('${dir.path}/Berea-${release.version}.apk');
-      await downloadPinned(
-        release.apk,
-        file,
-        sha256: release.sha256!,
-        maxBytes: updateMaxBytes,
-        timeout: _downloadTimeout,
-        onProgress: (received, total) {
-          progress = (received, total ?? release.bytes);
-          notifyListeners();
-        },
-      );
+      await download(release, file, (received, total) {
+        progress = (received, total ?? release.bytes);
+        notifyListeners();
+      });
       _set(UpdateStage.installing);
       final outcome = await install(file.path);
       if (outcome == 'needsPermission') {
@@ -270,7 +287,9 @@ class UpdateService extends ChangeNotifier {
         _set(UpdateStage.failed);
         return;
       }
-      _set(UpdateStage.idle);
+      // The installer is open over Berea. The bar stays out of the way, as installing, until Berea
+      // is in front again and [reconcile] has seen what happened: the update went in, or it did
+      // not. It must not go back to offering the same update behind the installer.
     } on Object catch (e) {
       debugPrint('The update failed: $e');
       failure = e is FormatException
@@ -281,8 +300,28 @@ class UpdateService extends ChangeNotifier {
   }
 }
 
-Future<AppVersion?> _installedVersion() async =>
-    AppVersion.tryParse((await PackageInfo.fromPlatform()).version);
+/// What Android has installed now. Asked of Android itself each time: package_info_plus keeps its
+/// first answer for as long as the process lives, which would hide a finished update.
+Future<AppVersion?> _installedVersion() async {
+  try {
+    final name = await _appChannel.invokeMethod<String>('versionName');
+    final version = name == null ? null : AppVersion.tryParse(name);
+    if (version != null) return version;
+  } on Object catch (e) {
+    debugPrint('The installed version could not be read from Android: $e');
+  }
+  return AppVersion.tryParse((await PackageInfo.fromPlatform()).version);
+}
+
+Future<void> _downloadRelease(ReleaseInfo release, File file, ByteProgress onProgress) =>
+    downloadPinned(
+      release.apk,
+      file,
+      sha256: release.sha256!,
+      maxBytes: updateMaxBytes,
+      timeout: _downloadTimeout,
+      onProgress: onProgress,
+    );
 
 /// Hands [path] to Android's installer. Returns `needsPermission` when the reader first has to
 /// allow Berea to install apps, which opens the screen for it.

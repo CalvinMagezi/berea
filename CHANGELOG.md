@@ -10,6 +10,14 @@ and your own words, and nothing in it writes text for you.
   to most, by cross-reference votes, chosen by the calendar, so no two days in a year share one.
   Only Scripture: no prayer or other text is written for it. The daily notification shows the same
   verse.
+- **The daily verse notification is offered where you read the verse, and tells you when it
+  cannot arrive.** Under the verse of the day, Berea offers Turn on (pick a time, allow
+  notifications) or Not now, which puts the offer away for good; it stays off until you choose it,
+  and nothing is sent anywhere. If it is on but Android has notifications switched off for Berea,
+  or only the Daily reminders kind, Settings now says so and opens Berea's page in Android's
+  settings, where before it still read On and nothing came. It also arrives as a pop-up now, not
+  only in the shade. The sheet no longer says the verse comes from your reading plan or that a
+  prayer is in it; neither has been true since this release.
 - **Two daily practices.** *Daily inner building* and *Daily reflection*, from Calvin Magezi's own
   writing, replace the two long booklets (*Building the Inner City of God* and *Three Ways We Fall*),
   which were too much to take in. Building shows one stone of the inner city a day with the one
@@ -20,8 +28,10 @@ and your own words, and nothing in it writes text for you.
 - **Update from inside Berea (Android).** When Berea opens, at most once a day, it asks GitHub for
   the newest release. If a newer one is out, a bar above the places says so; Update downloads it,
   checks it against the checksum GitHub published, and opens Android's installer. Later puts the
-  bar away until the next release. Settings, Updates, turns the look off and has Check now. It
-  sends nothing about you. Releases are now built and signed in CI (Actions, Release), so a
+  bar away until the next release. When you come back from the installer, the bar looks at what
+  Android has installed: if the update went in the bar goes, and if you closed the installer it
+  offers Update again, instead of showing the same offer behind the installer until Berea is
+  restarted. Settings, Updates, turns the look off and has Check now. It sends nothing about you. Releases are now built and signed in CI (Actions, Release), so a
   phone no longer needs a cable and a laptop; see docs/releasing.md.
 - **Removed:** Study (the chat), Ask, Go deeper, drafting a study page, Listen, voice questions and
   dictation, the helper download and its settings, and Gemma and Ollama support. The Android APK is

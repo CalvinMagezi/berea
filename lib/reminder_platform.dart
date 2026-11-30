@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -8,10 +9,22 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'daily_reminder.dart';
 
-const _channelId = 'daily_prayer';
-const _channelName = 'Verse of the day';
-const _channelDescription = 'One notification a day at the time you choose.';
+/// Android fixes a channel's importance when it is first made and lets only the person change it
+/// after, so the reminders moved to a new channel to be shown as they arrive, not only dropped
+/// into the shade. The first channel is removed so Settings does not list two of them.
+const _channelId = 'daily_reminders';
+const _legacyChannelId = 'daily_prayer';
+const _channelName = 'Daily reminders';
+const _channelDescription = 'The verse of the day and your daily practices, at the times you choose.';
 const _androidIcon = 'ic_stat_berea';
+const _appChannel = MethodChannel('berea/app');
+
+const _channel = AndroidNotificationChannel(
+  _channelId,
+  _channelName,
+  description: _channelDescription,
+  importance: Importance.high,
+);
 
 /// A platform call that never answers must not hold every later update behind it.
 const _updateTimeout = Duration(seconds: 30);
@@ -58,6 +71,20 @@ class LocalNotificationsPlatform implements ReminderPlatform {
   Future<void> _init() async {
     if (_ready) return;
     await initLocalNotifications(_plugin);
+    if (Platform.isAndroid) {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      // Best effort: Turn off needs the plugin ready, and a channel that will not be made now is
+      // made by Android when the first notification arrives.
+      try {
+        await android?.deleteNotificationChannel(channelId: _legacyChannelId);
+        // Made now, not when the first notification arrives, so it is in Android's settings from
+        // the day the reader turns reminders on and its state can be read.
+        await android?.createNotificationChannel(_channel);
+      } on PlatformException catch (e) {
+        debugPrint('The reminder channel could not be set up: $e');
+      }
+    }
     _ready = true;
   }
 
@@ -67,7 +94,17 @@ class LocalNotificationsPlatform implements ReminderPlatform {
     if (Platform.isAndroid) {
       final android = _plugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      return await android?.areNotificationsEnabled() ?? false;
+      if (!(await android?.areNotificationsEnabled() ?? false)) return false;
+      // Notifications can be on for Berea while this one kind is switched off in Android's
+      // settings, and then every reminder is dropped without a sound. A phone that cannot say is
+      // taken as allowed, as it was before the kind was looked at.
+      try {
+        final channels = await android?.getNotificationChannels() ?? const [];
+        return !channels.any((c) => c.id == _channelId && c.importance == Importance.none);
+      } on PlatformException catch (e) {
+        debugPrint('The notification channels could not be read: $e');
+        return true;
+      }
     }
     if (Platform.isIOS) {
       final ios = _plugin
@@ -95,6 +132,19 @@ class LocalNotificationsPlatform implements ReminderPlatform {
     final mac = _plugin
         .resolvePlatformSpecificImplementation<MacOSFlutterLocalNotificationsPlugin>();
     return await mac?.requestPermissions(alert: true, sound: true) ?? false;
+  }
+
+  @override
+  bool get canOpenSystemSettings => Platform.isAndroid;
+
+  @override
+  Future<void> openSystemSettings() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _appChannel.invokeMethod<void>('openNotificationSettings');
+    } on PlatformException catch (e) {
+      debugPrint('The notification settings did not open: $e');
+    }
   }
 
   /// Updates run one after another, so a sync on resume cannot interleave with Turn off or a new
@@ -126,6 +176,8 @@ class LocalNotificationsPlatform implements ReminderPlatform {
             _channelId,
             _channelName,
             channelDescription: _channelDescription,
+            importance: Importance.high,
+            priority: Priority.high,
             styleInformation: BigTextStyleInformation(m.body),
           ),
           iOS: const DarwinNotificationDetails(),
