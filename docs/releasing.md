@@ -53,16 +53,23 @@ Example: 0.9.1. (The first one, 0.9.0, is the same with the numbers changed.)
 
 1. In one pull request to `main`: set `version: 0.9.1+901` in `pubspec.yaml` and add a `## 0.9.1`
    section to `CHANGELOG.md`. Merge it once the CI checks are green.
-2. GitHub, Actions, Release, Run workflow (also possible from the GitHub mobile app). Leave the
-   branch on `main`, type `0.9.1`, and run it. Or push a tag `v0.9.1` on that commit instead.
+2. That is all. Merging a change to `version:` in `pubspec.yaml` starts the Release workflow by
+   itself (its `plan` job sees that `v0.9.1` has no release yet). A merge that touches
+   `pubspec.yaml` for any other reason, such as a dependency, finds the release already exists and
+   does nothing. Release is also still available by hand: GitHub, Actions, Release, Run workflow
+   (also from the GitHub mobile app), branch `main`, version `0.9.1`; or push a tag `v0.9.1`.
 3. Wait for the run to go green (the build and tests take the longest). The release page then has
    `berea-android-arm64.apk`, `berea-0.9.1-android-arm64.apk`, and a `.sha256` file for each.
+
+A bump merged without its changelog section makes the run fail at the first check, on main, where
+you will see it; nothing is published. Fix the changelog and run the workflow by hand.
 
 Use a plain version such as `0.9.1` for a release that phones should pick up. A version with a
 dash (`0.9.1-rc1`) is published as a pre-release, which the in-app update does not look at, and
 it does not need the pubspec to match.
 
-If the run fails after the draft was made, delete the draft on the Releases page and run again.
+If the run fails after the draft was made, delete the draft on the Releases page and run again by
+hand (the automatic start treats a draft as a release that already exists).
 If it fails before that, nothing was published and you can simply run again.
 
 ## Checking a download by hand

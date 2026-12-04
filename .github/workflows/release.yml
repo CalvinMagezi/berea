@@ -1,8 +1,10 @@
 name: Release
 
 # Builds the signed Android app in CI and publishes it as a GitHub release, so a phone can update
-# itself from inside Berea. Run it from the Actions tab (or the GitHub mobile app) on main with a
-# version, or push a tag such as v0.9.1. Needs four repository secrets; see docs/releasing.md.
+# itself from inside Berea. It runs by itself when a change to `version:` in pubspec.yaml is merged
+# to main and no release for that version exists yet. It can also be run from the Actions tab (or
+# the GitHub mobile app) on main with a version, or by pushing a tag such as v0.9.1. Needs four
+# repository secrets; see docs/releasing.md.
 #
 # The release is created as a draft, checked, and only then published, so `releases/latest` never
 # points at a release a phone cannot install.
@@ -19,6 +21,10 @@ on:
         type: string
   push:
     tags: ['v*']
+    branches: [main]
+    # Only a change to pubspec.yaml can be a new version. The `plan` job below then looks at whether
+    # that version already has a release and does nothing if it has (a dependency edit, say).
+    paths: [pubspec.yaml]
 
 permissions:
   contents: write
@@ -28,7 +34,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Decides whether this run should release anything. A merge to main that touches pubspec.yaml is
+  # a release only when its version has no release yet, so editing a dependency never fails or
+  # repeats a release. A manual run and a pushed tag always go on to the checks in `android`.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.p.outputs.release }}
+      version: ${{ steps.p.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EVENT: ${{ github.event_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          if [[ "$EVENT" != push || "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          version="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)"
+          if [[ -z "$version" ]]; then echo "No version in pubspec.yaml." >&2; exit 1; fi
+          if [[ -n "$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"v$version\") | .id")" ]]; then
+            echo "v$version already has a release (or a draft); nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "pubspec.yaml says $version and there is no v$version release: releasing it."
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   android:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -48,7 +84,7 @@ jobs:
       - name: Work out the version
         id: v
         env:
-          RAW: ${{ github.event.inputs.version || github.ref_name }}
+          RAW: ${{ github.event.inputs.version || needs.plan.outputs.version || github.ref_name }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
         run: |
