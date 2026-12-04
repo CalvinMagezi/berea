@@ -53,24 +53,48 @@ Example: 0.9.1. (The first one, 0.9.0, is the same with the numbers changed.)
 
 1. In one pull request to `main`: set `version: 0.9.1+901` in `pubspec.yaml` and add a `## 0.9.1`
    section to `CHANGELOG.md`. Merge it once the CI checks are green.
-2. That is all. Merging a change to `version:` in `pubspec.yaml` starts the Release workflow by
-   itself (its `plan` job sees that `v0.9.1` has no release yet). A merge that touches
-   `pubspec.yaml` for any other reason, such as a dependency, finds the release already exists and
-   does nothing. Release is also still available by hand: GitHub, Actions, Release, Run workflow
-   (also from the GitHub mobile app), branch `main`, version `0.9.1`; or push a tag `v0.9.1`.
+2. That is all. Merging a change to `pubspec.yaml` starts the Release workflow by itself. Its
+   `plan` job reads the version there and stops, green and quietly, if `v0.9.1` already has a
+   published release or a tag; otherwise the build, checks and publishing below run. So a merge
+   that touches `pubspec.yaml` for another reason, such as a dependency, does nothing, and a
+   release already made by hand is never made twice. Runs go one at a time, so a merge during a
+   release waits for it and then sees its result.
 3. Wait for the run to go green (the build and tests take the longest). The release page then has
    `berea-android-arm64.apk`, `berea-0.9.1-android-arm64.apk`, and a `.sha256` file for each.
 
-A bump merged without its changelog section makes the run fail at the first check, on main, where
-you will see it; nothing is published. Fix the changelog and run the workflow by hand.
+The workflow can still be started by hand: GitHub, Actions, Release, Run workflow (also from the
+GitHub mobile app), branch `main`, version `0.9.1`; or push a tag `v0.9.1`. Use it for a
+pre-release such as `0.9.1-rc1`, which no merge starts.
 
 Use a plain version such as `0.9.1` for a release that phones should pick up. A version with a
 dash (`0.9.1-rc1`) is published as a pre-release, which the in-app update does not look at, and
 it does not need the pubspec to match.
 
-If the run fails after the draft was made, delete the draft on the Releases page and run again by
-hand (the automatic start treats a draft as a release that already exists).
-If it fails before that, nothing was published and you can simply run again.
+### When a run fails
+
+A failed run started by a merge opens (or adds to) an issue called "Release 0.9.1 failed" with the
+run's link. Nothing is published until every check has passed, so a failure before the last step
+leaves only a draft release, which nobody sees and the next run removes by itself.
+
+- **Maven, a package download or PDFium was rate limited or timed out**: open the run and press
+  Re-run failed jobs. This is the usual cause and the usual fix.
+- **A pinned checksum no longer matches** (a data file the Bible database build downloads, or the
+  PDFium pins in `tool/pin_pdfium.sh`, changed upstream): re-running will not help. Check that the
+  new file is genuine, update the pin in a pull request, and merge it. A re-run
+  builds the same old commit, so after merging the fix use Run workflow on `main` with the version.
+- **The CHANGELOG section or the `+BUILD` number was wrong**: fix it on `main`, then Run workflow.
+- **Only the `desktop` job failed**: Android is already published. Re-run failed jobs adds the
+  computer apps; the release is unaffected meanwhile.
+- **Signing**: a missing secret or a different key stops the run before anything is published.
+  See "One-time setup".
+
+Close the issue when the release is out. To start over from a published release you do not want,
+delete the release and its tag on GitHub, then Run workflow; an automatic run will not redo a
+version whose tag exists.
+
+The workflow publishes with its own `GITHUB_TOKEN`, so the tag it creates starts no further
+workflow, which is what keeps one merge from releasing twice. Do not switch it to a personal access
+token without removing the tag trigger: a token's tag push would start a second run.
 
 ## Checking a download by hand
 

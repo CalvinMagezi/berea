@@ -3,7 +3,8 @@ name: Release
 # Builds the signed Android app in CI and publishes it as a GitHub release, so a phone can update
 # itself from inside Berea. It runs by itself when a change to `version:` in pubspec.yaml is merged
 # to main and no release for that version exists yet. It can also be run from the Actions tab (or
-# the GitHub mobile app) on main with a version, or by pushing a tag such as v0.9.1. Needs four
+# the GitHub mobile app) on main with a version, or by pushing a tag such as v0.9.1. A failed run
+# started by a merge opens an issue; "Re-run failed jobs" finishes it. Needs four
 # repository secrets; see docs/releasing.md.
 #
 # The release is created as a draft, checked, and only then published, so `releases/latest` never
@@ -54,11 +55,17 @@ jobs:
           fi
           version="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)"
           if [[ -z "$version" ]]; then echo "No version in pubspec.yaml." >&2; exit 1; fi
-          if [[ -n "$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"v$version\") | .id")" ]]; then
-            echo "v$version already has a release (or a draft); nothing to do."
+          tag="v$version"
+          # A published release or an existing tag means this version is done (or was cut by hand)
+          # and must not be built again. A draft does not count: it is what a failed run leaves
+          # behind, and the `android` job replaces it. Runs are queued one at a time (see
+          # `concurrency`), so no other run is making that draft right now.
+          if gh release view "$tag" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "$tag already has a release or a tag; nothing to do."
+            echo "### Nothing to release: $tag already exists." >> "$GITHUB_STEP_SUMMARY"
             echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          echo "pubspec.yaml says $version and there is no v$version release: releasing it."
+          echo "pubspec.yaml says $version and there is no $tag release: releasing it."
           echo "release=true" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -95,10 +102,13 @@ jobs:
           fi
           grep -qE "^## ${version//./\\.}( |$)" CHANGELOG.md || { echo "Add a '## $version' section to CHANGELOG.md first." >&2; exit 1; }
           if gh release view "v$version" >/dev/null 2>&1; then echo "Release v$version already exists." >&2; exit 1; fi
-          # A draft left by a failed run is not found by `gh release view`; it must go first.
-          if [[ -n "$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq ".[] | select(.tag_name == \"v$version\") | .id")" ]]; then
-            echo "A draft for v$version is left from an earlier run. Delete it on the Releases page and run again." >&2; exit 1
-          fi
+          # A draft left by a failed run is not found by `gh release view`. Nobody has seen it and
+          # runs never overlap, so remove it and build again, which is what makes "Re-run failed
+          # jobs" and a later push work after a failure.
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq ".[] | select(.tag_name == \"v$version\" and .draft) | .id"); do
+            echo "Removing the draft ($id) an earlier run left for v$version."
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
           # Android only installs an update with a higher build number. This one rises with the
           # version: 0.9.1 is 901, 0.10.0 is 1000.
           IFS=. read -r major minor patch <<<"${version%%-*}"
@@ -371,4 +381,34 @@ jobs:
             gh release upload "$tag" dist/berea-macos.zip --clobber
             gh release view "$tag" --json body --jq .body | grep -v '^The Mac download on this release is the one from' > "$RUNNER_TEMP/notes.md" || true
             if [[ -s "$RUNNER_TEMP/notes.md" ]]; then gh release edit "$tag" --notes-file "$RUNNER_TEMP/notes.md"; fi
+          fi
+
+  # A failed run started by a merge would otherwise be seen only if someone looks at the Actions
+  # tab (or reads GitHub's failure email). This puts it where it cannot be missed, once per version.
+  report-failure:
+    needs: [plan, android, desktop]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PLAN: ${{ needs.plan.result }}
+      ANDROID: ${{ needs.android.result }}
+      DESKTOP: ${{ needs.desktop.result }}
+    steps:
+      - run: |
+          repo="$GITHUB_REPOSITORY"
+          title="Release ${VERSION:-from main} failed"
+          body="The automatic release for ${VERSION:-the version in pubspec.yaml} failed (plan: $PLAN, android: $ANDROID, desktop: $DESKTOP). Run: $RUN_URL
+
+          Open the run and read the red step. If it was a download or Maven rate limit, press Re-run failed jobs. If it was the CHANGELOG or pubspec check, fix that on main and Run workflow. If only desktop failed, Android is already published; Re-run failed jobs adds the computer apps. See docs/releasing.md. Close this issue when the release is out."
+          n="$(gh api "repos/$repo/issues?state=open&per_page=100" --jq ".[] | select(.title == \"$title\" and (.pull_request | not)) | .number" | sed -n 1p)"
+          if [[ -n "$n" ]]; then
+            gh api -X POST "repos/$repo/issues/$n/comments" -f body="$body"
+          else
+            gh api -X POST "repos/$repo/issues" -f title="$title" -f body="$body"
           fi
