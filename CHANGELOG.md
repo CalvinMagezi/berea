@@ -1,25 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Scripture references in commentary open the verse.** A reference a comment prints, such as
-  "Ro 5:8" in the Treasury or "(Joh 3:16)" in Jamieson, Fausset and Brown, is underlined where it
-  stands and opens the Bible at that verse. The text is shown exactly as the commentary prints it;
-  nothing is rewritten. A reference is linked only when it can be read without a guess: a book name
-  the Bible knows, in capitals, with a chapter and verse written with a colon ("1Jo 4:9,10,19" links
-  all three verses, "Jude 14" is Jude 1:14). A chapter alone, "Luke 23. 41", and a passage the
-  Bible does not have stay plain. In the Treasury a chapter and verse with no book ("8:32") is read
-  in the book before it in its list, as the Treasury prints its lists, and the sheet says so. The
-  same links work in the Catena Aurea, in introductions, and on the page that opens with Read all.
-  No new download.
-- **Where each writer of the Catena Aurea is quoted.** Under the Catena, Where each writer is quoted
-  lists every writer Aquinas gathers with how many passages and sections each has; a writer opens
-  to every Gospel passage they are quoted on, in Bible order, with Matthew, Mark, Luke and John
-  headed apart. A verse opens in the Bible; the book beside it opens the Catena there on that
-  writer. Choosing a writer in the Catena row adds Every passage of that writer. Counted on the phone
-  from the installed text by the same split the Catena shows, with the rule printed; Pseudo- writers
-  stay apart. No new download.
-
 ## 0.9.1
 
 - **The Mac, Windows and Linux apps now tell you about a new version.** When Berea opens, at most
@@ -30,8 +10,8 @@
   Berea into Applications; on Windows, unzip it and open berea.exe; on Linux, unpack it and run
   berea. Nothing is installed or run for you, so no password is asked and nothing changes until you
   open the file. The Mac app is still not notarized, so macOS may ask for Open Anyway the first
-  time. Your notes and settings are kept. If a download cannot be made, the bar has a Release page button. The Mac app asks
-  macOS for access to your Downloads folder, nothing else. A release with no build for your system
+  time. Your notes and settings are kept. If a download cannot be made, the bar has a Release page
+  button. The Mac app asks macOS for access to your Downloads folder, nothing else. A release with no build for your system
   is not offered, so Check now says "Berea 0.9.1 is out, but it has no Mac download yet" instead of
   offering an old build. Settings, Updates, turns the look off. The Release workflow now builds
   the three computer apps after the Android release is published; if one fails, the Android release
@@ -54,6 +34,28 @@
   Standard, Roomy and Airy. It sets the space between the lines of the chapter, the parallel
   translation and commentary, at once and with a verse to judge it by. Standard is what Berea
   always used, so nothing changes until you choose.
+- **Words, Commentary and Settings are one tap away on a phone.** Selecting a verse now shows
+  Words and Commentary as two large buttons on the card, instead of two taps deep under More. The
+  Bible and Search bars have a Settings button, so downloads and text size are reachable from where
+  you read. The card teaches press and hold on a word ("Press and hold any word to see its Hebrew or
+  Greek") until you have done it once, then stops.
+- **Scripture references in commentary open the verse.** A reference a comment prints, such as
+  "Ro 5:8" in the Treasury or "(Joh 3:16)" in Jamieson, Fausset and Brown, is underlined where it
+  stands and opens the Bible at that verse. The text is shown exactly as the commentary prints it;
+  nothing is rewritten. A reference is linked only when it can be read without a guess: a book name
+  the Bible knows, in capitals, with a chapter and verse written with a colon ("1Jo 4:9,10,19" links
+  all three verses, "Jude 14" is Jude 1:14). A chapter alone, "Luke 23. 41", and a passage the
+  Bible does not have stay plain. In the Treasury a chapter and verse with no book ("8:32") is read
+  in the book before it in its list, as the Treasury prints its lists, and the sheet says so. The
+  same links work in the Catena Aurea, in introductions, and on the page that opens with Read all.
+  No new download.
+- **Where each writer of the Catena Aurea is quoted.** Under the Catena, Where each writer is quoted
+  lists every writer Aquinas gathers with how many passages and sections each has; a writer opens
+  to every Gospel passage they are quoted on, in Bible order, with Matthew, Mark, Luke and John
+  headed apart. A verse opens in the Bible; the book beside it opens the Catena there on that
+  writer. Choosing a writer in the Catena row adds Every passage of that writer. Counted on the phone
+  from the installed text by the same split the Catena shows, with the rule printed; Pseudo- writers
+  stay apart. No new download.
 
 ## 0.9.0
 
