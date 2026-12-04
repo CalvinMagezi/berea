@@ -104,6 +104,21 @@ class LexEntry {
   ]);
 }
 
+/// A word a book uses, counted: its base Strong's number, how often the book uses it and in how
+/// many verses, and how often the whole text uses it ([total], in the text [BibleDb.mainTextFor]
+/// names). A word with [uses] equal to [total] is found only in that book.
+class BookWord {
+  final String code;
+  final LexEntry? entry;
+  final int uses;
+  final int verses;
+  final int total;
+  const BookWord(this.code, this.entry, this.uses, this.verses, this.total);
+
+  /// Every use the text has is in this book.
+  bool get onlyHere => uses == total;
+}
+
 /// A topic a search found: which work it is in, and how many of its lines have passages.
 class TopicMatch {
   final int id;
@@ -1588,11 +1603,11 @@ class BibleDb {
 
   /// SQL that keeps the word_index rows of a Greek number that stand in the printed text [edition]
   /// (NA28 or TR); STEPBible lists, for every Greek word, the editions that contain it.
-  String _inEdition(String edition) =>
+  String _inEdition(String edition, {String alias = 'i'}) =>
       // A word with no row is in every printed text (the build stores only the words that differ).
-      "(NOT EXISTS (SELECT 1 FROM word_editions e WHERE e.book = i.book AND e.chapter = i.chapter "
-      "AND e.verse = i.verse AND e.pos = i.pos) OR EXISTS (SELECT 1 FROM word_editions e "
-      "WHERE e.book = i.book AND e.chapter = i.chapter AND e.verse = i.verse AND e.pos = i.pos "
+      "(NOT EXISTS (SELECT 1 FROM word_editions e WHERE e.book = $alias.book AND e.chapter = $alias.chapter "
+      "AND e.verse = $alias.verse AND e.pos = $alias.pos) OR EXISTS (SELECT 1 FROM word_editions e "
+      "WHERE e.book = $alias.book AND e.chapter = $alias.chapter AND e.verse = $alias.verse AND e.pos = $alias.pos "
       "AND '+' || e.editions || '+' LIKE '%+$edition+%'))";
 
   ({int uses, int verses, int books}) _countWhere(String code, String extra) {
@@ -1657,6 +1672,75 @@ class BibleDb {
         (bookById(r['book'] as int), r['n'] as int),
     ];
   }
+
+  /// True when the database holds Hebrew or Greek words for [book].
+  bool hasBookWords(Book book) =>
+      db.select('SELECT 1 FROM words WHERE book = ? LIMIT 1', [book.id]).isNotEmpty;
+
+  /// Fewest uses in a book for [bookWords] to list a word: a word the book uses once is not one it
+  /// repeats, and [bookOnlyWords] lists those.
+  static const bookWordsMinUses = 2;
+
+  /// The words [book] uses most, as base Strong's numbers: each used at least [bookWordsMinUses]
+  /// times, most used first, then by number. Articles, conjunctions, prepositions, pronouns and
+  /// particles are left out by [isFunctionWord], as word search leaves them out. Counts are taken
+  /// from the text [mainTextFor] names for the book's language, as the word study's are.
+  List<BookWord> bookWords(Book book, {int limit = 40}) {
+    final out = <BookWord>[];
+    for (final r in _bookCounts(book, minUses: bookWordsMinUses)) {
+      final code = r['code'] as String;
+      final entry = lexicon(code);
+      if (_isFunction(code, entry)) continue;
+      out.add(BookWord(code, entry, r['n'] as int, r['v'] as int, _totalUses(book, code)));
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  /// The words that only [book] uses, as the same text counts them, most used in the book first,
+  /// then by number. Function words are left out.
+  List<BookWord> bookOnlyWords(Book book) {
+    final out = <BookWord>[];
+    for (final r in _bookCounts(book, onlyHere: true)) {
+      final code = r['code'] as String;
+      final entry = lexicon(code);
+      if (_isFunction(code, entry)) continue;
+      final n = r['n'] as int;
+      out.add(BookWord(code, entry, n, r['v'] as int, n));
+    }
+    return out;
+  }
+
+  static bool _isFunction(String code, LexEntry? entry) =>
+      entry == null ? isParticleCode(code) : isFunctionWord(entry);
+
+  /// The word_index rows to count for [book]: all of them for Hebrew, and for Greek the ones in
+  /// the Nestlé-Aland 28 text, which is the text the word study's lists and headline counts use.
+  String _bookText(Book book, {String alias = 'i'}) =>
+      book.id >= 40 && _hasEditions ? 'AND ${_inEdition('NA28', alias: alias)}' : '';
+
+  /// Each number [book] uses, with its uses and verses there, most used first. With [onlyHere],
+  /// only the numbers no other book uses.
+  ResultSet _bookCounts(Book book, {int minUses = 1, bool onlyHere = false}) {
+    _ensureWordIndex();
+    final text = _bookText(book);
+    return db.select(
+      'SELECT i.strongs AS code, COUNT(*) AS n, '
+      'COUNT(DISTINCT i.chapter * 1000 + i.verse) AS v FROM word_index i '
+      'WHERE i.book = ? $text GROUP BY i.strongs HAVING COUNT(*) >= ? '
+      '${onlyHere ? 'AND NOT EXISTS (SELECT 1 FROM word_index o WHERE o.strongs = i.strongs AND o.book <> ? ${_bookText(book, alias: 'o')}) ' : ''}'
+      'ORDER BY n DESC, i.strongs',
+      [book.id, minUses, if (onlyHere) book.id],
+    );
+  }
+
+  int _totalUses(Book book, String code) =>
+      db.select(
+            'SELECT COUNT(*) AS n FROM word_index i WHERE i.strongs = ? '
+            '${_bookText(book)}',
+            [code],
+          ).first['n']
+          as int;
 
   /// How STEP glosses [code] across its uses, most common first, as [cleanGloss] words.
   List<(String, int)> wordGlosses(String code) {

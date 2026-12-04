@@ -44,6 +44,15 @@ listed) and, from the commentary packs you have installed, the best comments of 
 words marked. A Strong's number (G26) or a spelling in English letters (hagios) finds the word
 itself.
 
+Type a book (Romans, or Romans 8) and Search also offers "Words in Romans": the Hebrew or Greek
+words the book uses most (at least twice, most used first) and the words found only in that book,
+each with how often the book uses it and how often the whole Testament does. Articles,
+conjunctions, prepositions, pronouns and particles are left out, as they are in word search.
+Counts are exact, from the same word index as the word study, and nothing is scored or weighed. A
+word opens the word study on that book's verses. Words are not grouped into families: STEPBible's
+lexicon names no root for Hebrew, and the old Strong's links that do would put unrelated words
+under one heading.
+
 **Word study.** Long-press a word in the reader for the Hebrew or Greek word behind it (τέλειος,
 teleios, G5046): its lexicon entry, how often it is used and in which books, how STEPBible glosses
 it, and every verse that uses it, with the English words that render it marked. In the BSB the
