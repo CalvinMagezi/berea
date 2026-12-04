@@ -24,7 +24,7 @@ void main() {
 
   final release = ReleaseInfo(
     version: AppVersion.tryParse('0.9.1')!,
-    apk: Uri.parse('https://github.com/CalvinMagezi/berea/releases/download/v0.9.1/$updateAssetName'),
+    file: Uri.parse('https://github.com/CalvinMagezi/berea/releases/download/v0.9.1/$updateAssetName'),
     sha256: _sha,
     bytes: 58 * _mb,
   );

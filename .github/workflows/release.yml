@@ -6,6 +6,10 @@ name: Release
 #
 # The release is created as a draft, checked, and only then published, so `releases/latest` never
 # points at a release a phone cannot install.
+#
+# The Mac, Windows and Linux apps are built by the `desktop` job further down, after the Android
+# release is published, and added to it. They never hold the Android release back: if one fails,
+# the release stays as it is and that system is simply not offered the new version.
 on:
   workflow_dispatch:
     inputs:
@@ -27,6 +31,9 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
     env:
       GH_TOKEN: ${{ github.token }}
       # SHA-256 of the certificate the 0.9.0-rc1 APK is signed with (CN=Berea, valid to 2054).
@@ -104,6 +111,18 @@ jobs:
           dart pub get
           dart run bin/build_db.dart
         working-directory: packages/harness
+
+      # The desktop job below bundles this same database, so each app carries the one that was tested.
+      # If this step fails the Android release goes on; only the desktop job has nothing to build from.
+      - name: Keep the Bible database for the desktop builds
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: bible-database
+          path: |
+            assets/berea.sqlite
+            assets/berea.sqlite.version
+          retention-days: 1
 
       - run: flutter pub get
       - run: bash tool/pin_pdfium.sh android-arm64
@@ -215,4 +234,105 @@ jobs:
             curl -fsSL -o "$RUNNER_TEMP/check.apk" "https://github.com/$repo/releases/latest/download/berea-android-arm64.apk"
             [[ "$(sha256sum "$RUNNER_TEMP/check.apk" | cut -d' ' -f1)" == "$want" ]] || { echo "The public download is not the file built here." >&2; exit 1; }
             echo "releases/latest is $tag and its APK matches sha256:$want."
+          fi
+
+  # Mac, Windows and Linux. Each builds the app, packs it under the name the in-app update looks
+  # for (berea-VERSION-macos.zip, berea-VERSION-windows-x64.zip, berea-VERSION-linux-x64.tar.gz),
+  # adds it to the release the android job published, and checks that GitHub's published SHA-256 is
+  # the one of the file built here. The app downloads only a file whose checksum GitHub published.
+  #
+  # None of these apps is signed with a developer certificate: the Mac app is signed ad hoc (the
+  # first run still needs System Settings, Privacy & Security, Open Anyway) and Windows has no
+  # signature (see docs/releasing.md).
+  desktop:
+    needs: android
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos, os: macos-latest, flutter-target: macos, pdfium: 'mac-arm64 mac-x64' }
+          - { name: windows, os: windows-latest, flutter-target: windows, pdfium: win-x64 }
+          - { name: linux, os: ubuntu-latest, flutter-target: linux, pdfium: linux-x64 }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.android.outputs.version }}
+      BUILD: ${{ needs.android.outputs.build }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bible-database
+          path: assets
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.x
+      - if: matrix.name == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsqlite3-dev
+
+      - run: flutter pub get
+      - run: bash tool/pin_pdfium.sh ${{ matrix.pdfium }}
+      - run: flutter build ${{ matrix.flutter-target }} --release --build-name "$VERSION" --build-number "$BUILD"
+
+      - name: Pack it under the name the app looks for
+        run: |
+          mkdir -p dist
+          case "${{ matrix.name }}" in
+            macos)
+              app=build/macos/Build/Products/Release/berea.app
+              got="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")"
+              [[ "$got" == "$VERSION" ]] || { echo "The Mac app says version $got, not $VERSION." >&2; exit 1; }
+              codesign --verify --deep --strict "$app"
+              ditto -c -k --keepParent "$app" "dist/berea-$VERSION-macos.zip"
+              ;;
+            windows)
+              out=build/windows/x64/runner/Release
+              [[ -f "$out/berea.exe" ]] || { echo "No berea.exe was built." >&2; exit 1; }
+              mkdir -p stage && cp -r "$out" stage/Berea
+              (cd stage && powershell -NoProfile -Command "Compress-Archive -Path Berea -DestinationPath ../dist/berea-$VERSION-windows-x64.zip")
+              ;;
+            linux)
+              out=build/linux/x64/release/bundle
+              [[ -x "$out/berea" ]] || { echo "No berea was built." >&2; exit 1; }
+              tar -czf "dist/berea-$VERSION-linux-x64.tar.gz" --transform 's,^bundle,Berea,' -C build/linux/x64/release bundle
+              ;;
+          esac
+          ls -l dist
+
+      - name: Add it to the release and check what GitHub published
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          tag="v$VERSION"
+          sha256() { python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"; }
+          file="$(ls dist/berea-"$VERSION"-*)"
+          name="$(basename "$file")"
+          want="$(sha256 "$file")"
+          echo "$want  $name" > "dist/$name.sha256"
+          gh release upload "$tag" "$file" "dist/$name.sha256"
+          got=""
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            got="$(gh api "repos/$repo/releases/tags/$tag" --jq ".assets[] | select(.name == \"$name\") | .digest // \"\"")"
+            [[ "$got" == "sha256:$want" ]] && break
+            sleep 6
+          done
+          [[ "$got" == "sha256:$want" ]] || { echo "GitHub lists '$got' for $name, expected sha256:$want. It is on the release but the app will not install it; delete it there." >&2; exit 1; }
+          echo "$name is on $tag with sha256:$want."
+
+          # The site's Mac link is releases/latest/download/berea-macos.zip, which the android job
+          # filled with the previous Mac build. Point it at this one, and take the "carried
+          # forward" line out of the notes, since it is no longer true.
+          if [[ "${{ matrix.name }}" == macos && "$VERSION" != *-* ]]; then
+            cp "$file" dist/berea-macos.zip
+            gh release upload "$tag" dist/berea-macos.zip --clobber
+            gh release view "$tag" --json body --jq .body | grep -v '^The Mac download on this release is the one from' > "$RUNNER_TEMP/notes.md" || true
+            if [[ -s "$RUNNER_TEMP/notes.md" ]]; then gh release edit "$tag" --notes-file "$RUNNER_TEMP/notes.md"; fi
           fi
