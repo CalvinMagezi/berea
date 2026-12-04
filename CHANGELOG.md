@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.2
+
+- **A Mac download for 0.9.1's update fixes.** 0.9.1 reached phones, Windows and Linux, but its Mac
+  build failed in CI, so a Mac was never offered it. This release builds the Mac app again, so the
+  Mac update bar finds a download for it, the same as Windows and Linux. Nothing else in the app
+  changes from 0.9.1.
+- **Releases start by themselves.** A new version merged to main now builds, checks and publishes
+  without anyone running a command. A run that fails opens an issue with the reason.
+
 ## 0.9.1
 
 - **The Mac, Windows and Linux apps now tell you about a new version.** When Berea opens, at most
