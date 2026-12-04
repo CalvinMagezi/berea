@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- **Scripture references in commentary open the verse.** A reference a comment prints, such as
+  "Ro 5:8" in the Treasury or "(Joh 3:16)" in Jamieson, Fausset and Brown, is underlined where it
+  stands and opens the Bible at that verse. The text is shown exactly as the commentary prints it;
+  nothing is rewritten. A reference is linked only when it can be read without a guess: a book name
+  the Bible knows, in capitals, with a chapter and verse written with a colon ("1Jo 4:9,10,19" links
+  all three verses, "Jude 14" is Jude 1:14). A chapter alone, "Luke 23. 41", and a passage the
+  Bible does not have stay plain. In the Treasury a chapter and verse with no book ("8:32") is read
+  in the book before it in its list, as the Treasury prints its lists, and the sheet says so. The
+  same links work in the Catena Aurea, in introductions, and on the page that opens with Read all.
+  No new download.
+- **Where each writer of the Catena Aurea is quoted.** Under the Catena, Where each writer is quoted
+  lists every writer Aquinas gathers with how many passages and sections each has; a writer opens
+  to every Gospel passage they are quoted on, in Bible order, with Matthew, Mark, Luke and John
+  headed apart. A verse opens in the Bible; the book beside it opens the Catena there on that
+  writer. Choosing a writer in the Catena row adds Every passage of that writer. Counted on the phone
+  from the installed text by the same split the Catena shows, with the rule printed; Pseudo- writers
+  stay apart. No new download.
+
 ## 0.9.0
 
 Berea no longer has a chat or a language model. It shows Scripture, counted facts, named sources

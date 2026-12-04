@@ -48,7 +48,7 @@ class RefMatch {
 
 class RefParser {
   /// Every book name, STEP code and alias, longest first so "psalm" wins over "ps".
-  static final String _bookAlt = () {
+  static final String bookPattern = () {
     final keys = <String>{
       for (final b in books) ...[normalizeBookKey(b.name), normalizeBookKey(b.step), ...b.aliases],
       'songofsongs',
@@ -65,7 +65,7 @@ class RefParser {
   }
 
   static final _re = RegExp(
-    '\\b($_bookAlt)\\.?\\s*(\\d{1,3})(?:\\s*[:.]\\s*(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?)?(?!\\d)',
+    '\\b($bookPattern)\\.?\\s*(\\d{1,3})(?:\\s*[:.]\\s*(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?)?(?!\\d)',
     caseSensitive: false,
   );
 

@@ -339,6 +339,20 @@ class BibleDb {
     return (row['n'] as int?) ?? 0;
   }
 
+  final _lastVerses = <int, int>{};
+
+  /// The last verse [translation] has in [chapter] of [book]; 0 when it has none.
+  int lastVerse(Book book, int chapter, {String translation = defaultTranslation}) {
+    final key = Object.hash(book.id, chapter, translation);
+    return _lastVerses[key] ??=
+        (db.select(
+              'SELECT MAX(verse) AS n FROM verses WHERE translation = ? AND book = ? AND chapter = ?',
+              [translation, book.id, chapter],
+            ).first['n']
+            as int?) ??
+        0;
+  }
+
   /// Imports a `Book,Chapter,Verse,Text` CSV (the scrollmapper layout) as [code].
   int importCsv(String csv, String code) => importRows(parseCsvBible(csv), code);
 

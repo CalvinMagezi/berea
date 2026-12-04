@@ -399,6 +399,39 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  /// Whether the Bible has [ref]: its chapter, and every verse it names.
+  bool verseExists(Ref ref) {
+    final from = ref.verseStart;
+    if (from == null || from < 1) return false;
+    return (ref.verseEnd ?? from) <= db.lastVerse(ref.book, ref.chapter);
+  }
+
+  ({String key, Future<List<CatenaWriter>> writers})? _catenaWriters;
+
+  /// Where each writer of the Catena Aurea is quoted, counted off the UI isolate from the installed
+  /// pack on connections of its own, and kept until the packs change. Empty when the Catena is not
+  /// installed.
+  Future<List<CatenaWriter>> catenaWriters() {
+    final packs = commentary.installedFiles();
+    final key = [for (final (id, path) in packs) '$id:${File(path).lengthSync()}'].join(',');
+    if (_catenaWriters case final cached? when cached.key == key) return cached.writers;
+    final Future<List<CatenaWriter>> writers = packs.isEmpty
+        ? Future.value(const <CatenaWriter>[])
+        : Isolate.run(() {
+            final library = CommentaryLibrary();
+            try {
+              for (final (id, path) in packs) {
+                library.open(id, path);
+              }
+              return catenaWritersFrom(library.entriesOf(catenaModuleId));
+            } finally {
+              library.closeAll();
+            }
+          });
+    _catenaWriters = (key: key, writers: writers);
+    return writers;
+  }
+
   /// Imports a user-owned translation from CSV, USFM, OSIS, Zefania or a zip of those, and keeps
   /// a normalised CSV copy so it survives database rebuilds. Parsing runs off the UI isolate, and
   /// an existing copy is only replaced once the new one has imported. Returns the verse count.
