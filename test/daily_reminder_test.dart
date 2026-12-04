@@ -150,21 +150,18 @@ void main() {
       supportDir: dir,
       prefs: await SharedPreferences.getInstance(),
     );
-    // The small Bible CI builds has no verse of the day list; give it one of 366 distinct verses.
-    final has = s.db.db.select(
-      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'daily_verses'",
+    // CI's small Bible has no verse of the day list and a release's full one does; use the same
+    // 366 distinct verses with either.
+    s.db.db.execute('DROP TABLE IF EXISTS daily_verses');
+    s.db.db.execute(
+      'CREATE TABLE daily_verses(day INTEGER PRIMARY KEY, book INTEGER, chapter INTEGER, verse INTEGER)',
     );
-    if (has.isEmpty) {
-      s.db.db.execute(
-        'CREATE TABLE daily_verses(day INTEGER PRIMARY KEY, book INTEGER, chapter INTEGER, verse INTEGER)',
-      );
-      for (var day = 1; day <= 366; day++) {
-        s.db.db.execute('INSERT INTO daily_verses VALUES(?, 43, ?, ?)', [
-          day,
-          1 + day ~/ 30,
-          1 + day % 30,
-        ]);
-      }
+    for (var day = 1; day <= 366; day++) {
+      s.db.db.execute('INSERT INTO daily_verses VALUES(?, 43, ?, ?)', [
+        day,
+        1 + day ~/ 30,
+        1 + day % 30,
+      ]);
     }
     s.reminderPlatform = platform;
     return s;

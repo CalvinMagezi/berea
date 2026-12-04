@@ -39,12 +39,16 @@ class Settings {
   /// How the app looks: the theme, and the size of its text on top of the device's own setting.
   final ThemeMode themeMode;
   final double textScale;
+
+  /// How far apart the lines of Scripture and commentary sit; see [lineSpacingSteps].
+  final double lineSpacing;
   const Settings({
     this.translation = defaultTranslation,
     this.redLetters = true,
     this.suppliedWords = true,
     this.themeMode = ThemeMode.system,
     this.textScale = defaultTextScale,
+    this.lineSpacing = defaultLineSpacing,
   });
 
   Settings copyWith({
@@ -53,12 +57,14 @@ class Settings {
     bool? suppliedWords,
     ThemeMode? themeMode,
     double? textScale,
+    double? lineSpacing,
   }) => Settings(
     translation: translation ?? this.translation,
     redLetters: redLetters ?? this.redLetters,
     suppliedWords: suppliedWords ?? this.suppliedWords,
     themeMode: themeMode ?? this.themeMode,
     textScale: textScale ?? this.textScale,
+    lineSpacing: lineSpacing ?? this.lineSpacing,
   );
 
   static Settings load(SharedPreferences p) => Settings(
@@ -67,6 +73,7 @@ class Settings {
     suppliedWords: p.getBool('suppliedWords') ?? true,
     themeMode: themeModeFromName(p.getString('themeMode')),
     textScale: nearestTextScale(p.getDouble('textScale')),
+    lineSpacing: nearestLineSpacing(p.getDouble('lineSpacing')),
   );
 
 /// Older builds kept the model's settings and a Hugging Face token here; nothing reads them now.
@@ -82,6 +89,7 @@ class Settings {
     await p.setBool('suppliedWords', suppliedWords);
     await p.setString('themeMode', themeMode.name);
     await p.setDouble('textScale', textScale);
+    await p.setDouble('lineSpacing', lineSpacing);
   }
 }
 

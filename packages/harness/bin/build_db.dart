@@ -56,9 +56,9 @@ const _greekMorphFile =
     'TEGMC%20-%20Translators%20Expansion%20of%20Greek%20Morphhology%20Codes%20-%20STEPBible.org%20CC%20BY.txt';
 const _greekMorphSha256 = '9e8443fd4759f112253d7a1858c0687a8cf833f4d537e8fda97bfff74ea4c168';
 const _xrefs = 'https://a.openbible.info/data/cross-references.zip';
-const _xrefsSha256 = '19aafdf923275142d0849fb02c7d9965a8d1a9dafc691e9abbe146fa31895c73';
+const _xrefsSha256 = 'bae14b4b409c00551173115e44c0376611739849a74f3837517a7792ec7141d9';
 const _web = 'https://ebible.org/Scriptures/engwebp_usfm.zip';
-const _webSha256 = '674fb7eeffa9d64b90c4565a3678ffed61a1ddba47dff9b6a618528e2aaa8c67';
+const _webSha256 = 'a78b49d0faf717d128ff95ed89c237722197eaf70ba4f0c169d708795a43964d';
 // The BSB in USFM, public domain like bsb.txt, read only for its section headings and parallel
 // passage lines; the verse text still comes from bsb.txt.
 const _bsbUsfm = 'https://ebible.org/Scriptures/engbsb_usfm.zip';

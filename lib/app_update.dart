@@ -324,6 +324,24 @@ class UpdateService extends ChangeNotifier {
     }
   }
 
+  /// How much of the available update is already on the phone from an earlier try: its partial
+  /// file, or the whole file once it arrived. Nothing is read from the network, so a reader can
+  /// be told what a download still costs before it starts.
+  Future<int> keptBytes() async {
+    final release = _available;
+    if (release == null) return 0;
+    try {
+      final file = '${(await cacheDir()).path}/updates/Berea-${release.version}.apk';
+      for (final path in [file, '$file.part']) {
+        final f = File(path);
+        if (f.existsSync()) return f.lengthSync();
+      }
+    } on Object catch (e) {
+      debugPrint('Could not read how much of the update is kept: $e');
+    }
+    return 0;
+  }
+
   /// Puts the bar away until a newer release than this one comes out.
   Future<void> later() async {
     final a = _available;

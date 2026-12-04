@@ -599,7 +599,7 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
           child: _LinkedText(
             part.text,
             source: _Source.of(e),
-            style: _commentStyle.copyWith(
+            style: readingStyle(context).copyWith(
               fontStyle: FontStyle.italic,
               color: scheme.onSurfaceVariant,
             ),
@@ -611,7 +611,7 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
           child: _LinkedText(
             '${part.label}: ${part.text}',
             source: _Source.of(e),
-            style: _commentStyle.copyWith(color: scheme.onSurfaceVariant),
+            style: readingStyle(context).copyWith(color: scheme.onSurfaceVariant),
           ),
         );
       case CatenaKind.quotation:
@@ -675,8 +675,6 @@ class _Muted extends StatelessWidget {
       Text(text, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant));
 }
 
-const _commentStyle = TextStyle(height: 1.5);
-
 /// How far past a cut a preview reads for references.
 const _readPastCut = 80;
 
@@ -715,13 +713,13 @@ class _LinkedText extends StatefulWidget {
   final _Source source;
   final int? limit;
   final bool selectable;
-  final TextStyle style;
+  final TextStyle? style;
   const _LinkedText(
     this.text, {
     required this.source,
     this.limit,
     this.selectable = true,
-    this.style = _commentStyle,
+    this.style,
   });
 
   @override
@@ -748,6 +746,7 @@ class _LinkedTextState extends State<_LinkedText> {
   Widget build(BuildContext context) {
     _release();
     final scope = _Links.maybeOf(context);
+    final style = widget.style ?? readingStyle(context);
     final open = scope?.open;
     final limit = widget.limit;
     final cut = limit != null && widget.text.length > limit;
@@ -771,8 +770,8 @@ class _LinkedTextState extends State<_LinkedText> {
     if (links.isEmpty) {
       final text = cut ? '$shown…' : shown;
       return widget.selectable
-          ? SelectableText(text, style: widget.style)
-          : Text(text, style: widget.style);
+          ? SelectableText(text, style: style)
+          : Text(text, style: style);
     }
     final color = Theme.of(context).colorScheme.primary;
     final spans = <InlineSpan>[];
@@ -800,8 +799,8 @@ class _LinkedTextState extends State<_LinkedText> {
     if (cut) spans.add(const TextSpan(text: '…'));
     final root = TextSpan(children: spans);
     return widget.selectable
-        ? SelectableText.rich(root, style: widget.style)
-        : Text.rich(root, style: widget.style);
+        ? SelectableText.rich(root, style: style)
+        : Text.rich(root, style: style);
   }
 }
 

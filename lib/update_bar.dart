@@ -1,16 +1,63 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_update.dart';
+import 'data_guard.dart';
+
+/// What the guard says about the size when GitHub did not report one. The app is about 60 MB.
+const _sizeUnknown = 'about 60 MB';
+
+/// Names the update while it waits for Wi-Fi.
+String updateDownloadKey(ReleaseInfo release) => 'update:${release.version}';
 
 /// A bar at the foot of the page, above the places, when a newer Berea is out. One tap
 /// downloads it and opens the installer; Later puts it away until the next release.
+///
+/// The update is about 58 MB, so the bar says so, and the download goes through the same data
+/// guard as a commentary: on mobile data, or on Wi-Fi Android marks as metered, it asks first.
 class UpdateBar extends StatelessWidget {
   final UpdateService updates;
-  const UpdateBar({super.key, required this.updates});
+  final DataGuard guard;
+  const UpdateBar({super.key, required this.updates, required this.guard});
+
+  /// Asks the guard, then downloads. What is already on the phone from an earlier try is not
+  /// counted again: the reader is shown only what is left to fetch.
+  Future<void> _start(BuildContext context, ReleaseInfo release) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final kept = await updates.keptBytes();
+    final total = release.bytes;
+    final left = total == null ? null : total - kept;
+    // Everything is here already: the installer opens and no data is spent.
+    if (left != null && left <= 0) return updates.update();
+    if (!context.mounted) return;
+    await startDownload(
+      context,
+      guard,
+      DownloadRequest(
+        key: updateDownloadKey(release),
+        name: 'Berea ${release.version}',
+        size: left == null ? _sizeUnknown : megabytes(left),
+        alreadyHere: kept > 0
+            ? '${megabytes(kept)} of it is already on this phone from an earlier try, so only '
+                  'the rest is downloaded.'
+            : null,
+        run: updates.update,
+        say: (m) {
+          messenger?.hideCurrentSnackBar();
+          messenger?.showSnackBar(SnackBar(content: Text(m)));
+        },
+      ),
+    );
+  }
+
+  void _later(ReleaseInfo release) {
+    // A download that waits for Wi-Fi must not start after the reader put the bar away.
+    guard.cancelWaiting(updateDownloadKey(release));
+    updates.later();
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: updates,
+    listenable: Listenable.merge([updates, guard]),
     builder: (context, _) {
       final release = updates.available;
       if (release == null || !release.installable) return const SizedBox.shrink();
@@ -18,7 +65,9 @@ class UpdateBar extends StatelessWidget {
       final stage = updates.stage;
       final (got, total) = updates.progress;
       final busy = stage == UpdateStage.downloading || stage == UpdateStage.installing;
+      final waiting = !busy && guard.isWaiting(updateDownloadKey(release));
       final percent = total == null || total == 0 ? null : (got * 100 ~/ total).clamp(0, 100);
+      final size = release.bytes == null ? null : megabytes(release.bytes!);
       final text = switch (stage) {
         UpdateStage.downloading =>
           updates.note ??
@@ -27,9 +76,13 @@ class UpdateBar extends StatelessWidget {
                   : 'Downloading Berea ${release.version} · $percent%'),
         UpdateStage.installing => 'Opening the installer',
         UpdateStage.failed => updates.failure ?? 'The update did not finish.',
+        UpdateStage.idle when waiting =>
+          'Waiting for Wi-Fi to download Berea ${release.version}'
+              '${size == null ? '' : ' ($size)'}. It starts when this phone is on Wi-Fi and '
+              'Berea is open.',
         UpdateStage.idle when updates.paused =>
           'Download paused${percent == null ? '' : ' at $percent%'}. Update continues from there.',
-        UpdateStage.idle => 'Berea ${release.version} is available',
+        UpdateStage.idle => 'Berea ${release.version} is available${size == null ? '' : ' · $size'}',
       };
       return Material(
         color: scheme.primaryContainer,
@@ -54,16 +107,22 @@ class UpdateBar extends StatelessWidget {
                     ),
                     if (stage == UpdateStage.downloading)
                       TextButton(onPressed: updates.stop, child: const Text('Pause')),
-                    if (!busy) ...[
-                      TextButton(onPressed: updates.later, child: const Text('Later')),
-                      FilledButton(
-                        onPressed: updates.update,
-                        child: Text(
-                          stage == UpdateStage.failed
-                              ? 'Try again'
-                              : (updates.paused ? 'Continue' : 'Update'),
-                        ),
+                    if (waiting)
+                      TextButton(
+                        onPressed: () => guard.cancelWaiting(updateDownloadKey(release)),
+                        child: const Text('Cancel'),
                       ),
+                    if (!busy) ...[
+                      TextButton(onPressed: () => _later(release), child: const Text('Later')),
+                      if (!waiting)
+                        FilledButton(
+                          onPressed: () => _start(context, release),
+                          child: Text(
+                            stage == UpdateStage.failed
+                                ? 'Try again'
+                                : (updates.paused ? 'Continue' : 'Update'),
+                          ),
+                        ),
                     ],
                   ],
                 ),

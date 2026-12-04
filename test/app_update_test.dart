@@ -235,6 +235,23 @@ void main() {
       expect(s.stage, UpdateStage.idle);
     });
 
+    test('what an earlier try saved is counted, so the reader is shown only what is left', () async {
+      final s = await ready(
+        download: (_, _, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {},
+      );
+      expect(await s.keptBytes(), 0);
+      final dir = Directory('${cache.path}/updates')..createSync();
+      await writes(File('${dir.path}/Berea-0.9.1.apk.part'), 40);
+      expect(await s.keptBytes(), 40);
+      await writes(File('${dir.path}/Berea-0.9.1.apk'), 100);
+      expect(await s.keptBytes(), 100, reason: 'a finished file counts as all of it');
+      // Another version's file is no use to this one.
+      File('${dir.path}/Berea-0.9.1.apk').deleteSync();
+      File('${dir.path}/Berea-0.9.1.apk.part').deleteSync();
+      await writes(File('${dir.path}/Berea-0.9.0.apk.part'), 70);
+      expect(await s.keptBytes(), 0);
+    });
+
     test('a stored release the app has since caught up with is dropped', () async {
       prefs.setString('updateRelease', release.toJson());
       final s = UpdateService(
