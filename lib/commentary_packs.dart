@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:berea_harness/berea_harness.dart';
+import 'package:flutter/foundation.dart';
 
+import 'data_guard.dart';
 import 'pinned_download.dart';
 
 /// Packs are published gzipped on a data-only release, pinned by tag and by hash, so what
@@ -64,9 +66,10 @@ class CommentaryShelf {
 
   CommentaryShelf(this.dir, this.onChange, {this.maxPackBytes = maxCommentaryPackBytes}) {
     dir.createSync(recursive: true);
-    // A download or install cut short by the app closing leaves only temporary files behind.
+    // An install cut short by the app closing leaves only temporary files behind. A cut-short
+    // download is kept, so the next try fetches only what is missing and costs no data twice.
     for (final f in dir.listSync().whereType<File>()) {
-      if (f.path.endsWith('.part')) f.deleteSync();
+      if (f.path.endsWith('.part') && !f.path.endsWith(_downloadPartSuffix)) f.deleteSync();
     }
     for (final spec in commentaryPackSpecs) {
       library.open(spec.id, _path(spec));
@@ -74,6 +77,12 @@ class CommentaryShelf {
   }
 
   String _path(CommentaryPackSpec spec) => '${dir.path}/${spec.fileName}';
+
+  String _downloadName(CommentaryPackSpec spec) => '${spec.fileName}.gz';
+
+  /// Bytes of [spec] already on the phone from a download that stopped; zero when none.
+  int partialBytes(CommentaryPackSpec spec) =>
+      partialDownload(dir, _downloadName(spec))?.bytes ?? 0;
 
   bool isInstalled(String id) => library.installed.contains(id);
 
@@ -86,7 +95,7 @@ class CommentaryShelf {
   Future<void> download(CommentaryPackSpec spec) async {
     final pin = commentaryPins[spec.id];
     if (pin == null) throw StateError('No published pack for ${spec.id}.');
-    final gz = File('${_path(spec)}.gz.part');
+    final gz = File('${_path(spec)}.gz$_downloadPartSuffix');
     progress[spec.id] = 0;
     onChange();
     var shownStep = 0;
@@ -154,11 +163,42 @@ class CommentaryShelf {
   }
 
   void delete(CommentaryPackSpec spec) {
+    discardPartial(dir, _downloadName(spec));
     library.close(spec.id);
     final f = File(_path(spec));
     if (f.existsSync()) f.deleteSync();
     onChange();
   }
+}
+
+const _downloadPartSuffix = '.gz.part';
+
+/// The request to download [spec] for the data guard: its size, what an earlier try already left
+/// on the phone, and what starts when the reader agrees. Settings and the first steps share it.
+DownloadRequest commentaryRequest(
+  CommentaryShelf shelf,
+  CommentaryPackSpec spec, {
+  required ValueChanged<String> say,
+}) {
+  final pin = commentaryPins[spec.id];
+  final have = shelf.partialBytes(spec);
+  return DownloadRequest(
+    key: 'commentary:${spec.id}',
+    name: spec.title,
+    size: pin == null ? 'a large download' : megabytes((pin.bytes - have).clamp(0, pin.bytes)),
+    alreadyHere: have > 0 && pin != null
+        ? '${megabytes(have)} of ${pin.sizeLabel} is already on this phone from an earlier try.'
+        : null,
+    say: say,
+    run: () async {
+      try {
+        await shelf.download(spec);
+        say('${spec.title} installed.');
+      } catch (e) {
+        say('${spec.title} could not be installed: $e');
+      }
+    },
+  );
 }
 
 const _gzipMagic = [0x1f, 0x8b];

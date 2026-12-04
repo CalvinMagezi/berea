@@ -378,9 +378,10 @@ same file stays and moves beside `citation_guard`, which takes it in `apply` and
 Assets: `prompts/system.md`, `licenses/gemma/`, `licenses/supertonic/`.
 
 Dependencies: `flutter_edge_ai`, `flutter_edge_ai_litertlm`, `record`, `sherpa_onnx`,
-`audioplayers`, `connectivity_plus`. No pack download checks the Wi-Fi-only switch today, and
-both screens that hold the switch are deleted `[code]`. Each pack button shows its size. A
-Wi-Fi-only switch for packs would be new work and is not planned.
+`audioplayers`, `connectivity_plus`. No pack download checked the Wi-Fi-only switch, and
+both screens that held the switch were deleted `[code]`. Each pack button shows its size. Later
+work added a Wi-Fi-only switch and a mobile-data question for packs (`lib/data_guard.dart`),
+which brought `connectivity_plus` back for that one read and nothing else.
 
 Permissions and platform pieces: `RECORD_AUDIO`, both foreground-service permissions and the
 deep-dive `<service>`, the iOS memory entitlements, microphone strings, the macOS dylib staging,

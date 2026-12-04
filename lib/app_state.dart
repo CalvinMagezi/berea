@@ -19,6 +19,7 @@ import 'device.dart';
 import 'helper_cleanup.dart';
 import 'backup.dart';
 import 'commentary_packs.dart';
+import 'data_guard.dart';
 import 'notebook_store.dart';
 import 'pinned_download.dart';
 import 'reminder_platform.dart';
@@ -157,6 +158,9 @@ class AppState extends ChangeNotifier {
   /// Optional public domain commentaries the user has downloaded.
   late final CommentaryShelf commentary;
 
+  /// Asks before a download spends mobile data, and waits for Wi-Fi when told to.
+  late final DataGuard dataGuard;
+
 
   int readerBook = 1;
   int readerChapter = 1;
@@ -172,11 +176,12 @@ class AppState extends ChangeNotifier {
   /// Opens the Bible, notes and settings: everything the first frame needs. The helper loads
   /// later, from [startHelper]. [onFirstSetup] hears when the Bible is being copied into place,
   /// on first launch and after an update. Overrides let a test run the real app without opening
-  /// the user's data.
+  /// the user's data. [dataGuard] lets a test choose the connection.
   static Future<AppState> bootstrap({
     Directory? supportDir,
     SharedPreferences? prefs,
     VoidCallback? onFirstSetup,
+    DataGuard? dataGuard,
   }) async {
     final s = AppState();
     s.supportDir = supportDir ?? await getApplicationSupportDirectory();
@@ -188,6 +193,7 @@ class AppState extends ChangeNotifier {
       s.reminderPlatform = LocalNotificationsPlatform();
     }
     s.prefs = prefs ?? await SharedPreferences.getInstance();
+    s.dataGuard = (dataGuard ?? DataGuard(s.prefs))..addListener(s.notifyListeners);
     s.upgradeNotice = upgradeNoticeText(
       freedBytes: await removeHelperFiles(s.supportDir, s.prefs),
       chatsDeleted: s.study.chatsDeleted,
@@ -443,6 +449,8 @@ class AppState extends ChangeNotifier {
   /// remembered as opened.
   void _loadReader() {
     final firstOpen = !prefs.containsKey('readerBook');
+    // Only a new install gets the first steps; a reader who updated already found their way.
+    if (firstOpen && !prefs.containsKey(_firstStepsKey)) prefs.setBool(_firstStepsKey, true);
     readerBook = prefs.getInt('readerBook') ?? firstOpenBook;
     readerChapter = prefs.getInt('readerChapter') ?? 1;
     prefs.setInt('readerBook', readerBook);
@@ -450,6 +458,27 @@ class AppState extends ChangeNotifier {
     resumeVerse = firstOpen ? null : prefs.getInt('readerVerse');
     resumeAt = DateTime.tryParse(prefs.getString('readerReadAt') ?? '');
     openTodayIfNewDay();
+  }
+
+  static const _firstStepsKey = 'firstStepsOn';
+  static const _wordTriedKey = 'firstStepsWordTried';
+
+  /// Whether the first steps card shows above the chapter: on for a new install until the reader
+  /// hides it, and back on from Settings.
+  bool get firstStepsOn => prefs.getBool(_firstStepsKey) ?? false;
+
+  /// Whether the reader has opened a verse's original words from the first steps card.
+  bool get wordStudyTried => prefs.getBool(_wordTriedKey) ?? false;
+
+  Future<void> setFirstSteps(bool on) async {
+    await prefs.setBool(_firstStepsKey, on);
+    notifyListeners();
+  }
+
+  Future<void> markWordStudyTried() async {
+    if (wordStudyTried) return;
+    await prefs.setBool(_wordTriedKey, true);
+    notifyListeners();
   }
 
   /// Unfolds today's card on the first look of a new day; true when it did.

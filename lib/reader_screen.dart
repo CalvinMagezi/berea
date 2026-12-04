@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'app_state.dart';
 import 'commentary_sheet.dart';
 import 'extras_hint.dart';
+import 'first_run_card.dart';
 import 'interlinear_sheet.dart';
 import 'note_dialog.dart';
 import 'prayer_screen.dart';
@@ -543,10 +544,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
                         constraints: BoxConstraints(maxHeight: body.maxHeight * _todayMaxShare),
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                          child: TodayCard(
-                            state: s,
-                            full: s.todayCardFull,
-                            onFull: (full) => setState(() => s.todayCardFull = full),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TodayCard(
+                                state: s,
+                                full: s.todayCardFull,
+                                onFull: (full) => setState(() => s.todayCardFull = full),
+                              ),
+                              FirstStepsCard(state: s),
+                            ],
                           ),
                         ),
                       ),
