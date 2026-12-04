@@ -124,9 +124,11 @@ void main() {
     opened.clear();
   });
 
-  Future<void> open(
-    WidgetTester tester,
-    String ref, {
+  Future<void> openStudy(
+    WidgetTester tester, {
+    String? ref,
+    String? code,
+    Book? book,
     String? english,
     int? pos,
     int occurrence = 0,
@@ -140,7 +142,9 @@ void main() {
       MaterialApp(
         home: WordStudyScreen(
           db: db,
-          ref: RefParser.parse(ref).first,
+          ref: ref == null ? null : RefParser.parse(ref).first,
+          code: code,
+          book: book,
           english: english,
           pos: pos,
           occurrence: occurrence,
@@ -150,6 +154,18 @@ void main() {
         ),
       ),
     );
+  }
+
+  Future<void> open(
+    WidgetTester tester,
+    String ref, {
+    String? english,
+    int? pos,
+    int occurrence = 0,
+    int? wordIndex,
+    String translation = defaultTranslation,
+  }) async {
+    await openStudy(tester, ref: ref, english: english, pos: pos, occurrence: occurrence, wordIndex: wordIndex, translation: translation);
   }
 
   testWidgets('a pressed word opens its original, its use and every verse', (tester) async {
@@ -176,6 +192,22 @@ void main() {
     expect(find.textContaining('Matthew 5:48 ·'), findsNothing);
     await tester.tap(find.textContaining('James 1:4 ·'));
     expect(opened.single.label, 'James 1:4');
+  });
+
+  testWidgets('a study opened from a book\'s words lists that book\'s verses first', (tester) async {
+    await openStudy(tester, code: 'G5046', book: bookById(59));
+    expect(find.text('IN JAMES'), findsOneWidget);
+    expect(find.textContaining('James 1:4 ·'), findsOneWidget);
+    expect(find.textContaining('Matthew 5:48 ·'), findsNothing);
+    // The chip is on, and taking it off lists every verse again.
+    await tester.scrollUntilVisible(find.text('James 1'), -200, scrollable: page);
+    await tester.tap(find.text('James 1'));
+    await tester.pump();
+    expect(find.textContaining('Matthew 5:48 ·'), findsOneWidget);
+    // A book that does not use the word is ignored, not an empty list.
+    await openStudy(tester, code: 'G5046', book: bookById(45));
+    expect(find.text('IN ROMANS'), findsNothing);
+    expect(find.textContaining('Matthew 5:48 ·'), findsOneWidget);
   });
 
   testWidgets('another word glossed the same opens without the verse', (tester) async {

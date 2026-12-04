@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:berea/app_state.dart';
+import 'package:berea/book_words_screen.dart';
 import 'package:berea/commentary_packs.dart';
 import 'package:berea/commentary_sheet.dart';
 import 'package:berea/search_screen.dart';
@@ -181,6 +182,35 @@ void main() {
     final words = tester.getTopLeft(find.textContaining('Word studies ·')).dy;
     final verses = tester.getTopLeft(find.textContaining('Exact words ·')).dy;
     expect(words, lessThan(verses), reason: 'a single word is looked into before it is listed');
+  });
+
+  testWidgets('a book named in the box offers the words it uses, and a word opens on that book', (
+    tester,
+  ) async {
+    final state = (await tester.runAsync(open))!;
+    addHolyWords(state);
+    await search(tester, state, 'Leviticus 19');
+    expect(find.text('Go to Leviticus 19'), findsOneWidget);
+    expect(find.text('Words in Leviticus'), findsOneWidget);
+    await tester.tap(find.text('Words in Leviticus'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BookWordsScreen), findsOneWidget);
+    await tester.tap(find.text('Only in Leviticus 1'));
+    await tester.pump();
+    await tester.tap(find.textContaining('qa.dosh'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WordStudyScreen), findsOneWidget);
+    expect(find.text('IN LEVITICUS'), findsOneWidget);
+  });
+
+  testWidgets('a book with no Hebrew or Greek words in the database offers no word list', (
+    tester,
+  ) async {
+    final state = (await tester.runAsync(open))!;
+    addHolyWords(state);
+    await search(tester, state, 'Genesis 1');
+    expect(find.text('Go to Genesis 1'), findsOneWidget);
+    expect(find.textContaining('Words in'), findsNothing);
   });
 
   testWidgets('a long query, most likely a verse being recalled, lists verses before words', (

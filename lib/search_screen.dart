@@ -4,6 +4,7 @@ import 'package:berea_harness/berea_harness.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'book_words_screen.dart';
 import 'commentary_sheet.dart';
 import 'extras_hint.dart';
 import 'settings_sheet.dart';
@@ -212,6 +213,15 @@ var _topics = const <TopicMatch>[];
     widget.state.openInReader(ref);
   }
 
+  /// The books the typed references name, once each, that have Hebrew or Greek words to list.
+  List<Book> _booksOf(List<Ref> refs) {
+    final seen = <int>{};
+    return [
+      for (final r in refs)
+        if (seen.add(r.book.id) && widget.state.db.hasBookWords(r.book)) r.book,
+    ];
+  }
+
   /// How many of each kind there are, for the chips.
   int _count(_Kind kind) => switch (kind) {
     _Kind.all => 0,
@@ -278,6 +288,19 @@ var _topics = const <TopicMatch>[];
                   leading: Icon(Icons.arrow_forward, color: scheme.primary),
                   title: Text('Go to ${r.label}'),
                   onTap: () => _openVerse(r),
+                ),
+              for (final b in _booksOf(refs))
+                ListTile(
+                  leading: Icon(Icons.translate, color: scheme.primary),
+                  title: Text('Words in ${b.name}'),
+                  subtitle: Text(
+                    'The Hebrew or Greek words ${b.name} uses most, and the ones only it uses',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                  onTap: () {
+                    _release();
+                    showBookWords(context, s, b);
+                  },
                 ),
               if (_verseSearchFailed)
                 Padding(
