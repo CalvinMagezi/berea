@@ -127,6 +127,12 @@ jobs:
             echo "pre=$pre"
           } >> "$GITHUB_OUTPUT"
 
+      # The app downloads its optional packs by tag and SHA-256 (lib/app_state.dart). Do not ship
+      # an app whose pins point at a pack that is not published; the Data packs workflow publishes
+      # it when the pin is merged, so this only waits for that (re-run once it is green).
+      - name: Check the data packs this version points at are published
+        run: python3 tool/data_packs.py status --require-published
+
       - name: Check the signing secrets are set
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
