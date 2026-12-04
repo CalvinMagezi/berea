@@ -118,7 +118,7 @@ class _WriterList extends StatelessWidget {
           '${_plural(writers.length, 'writer')} and ${_plural(total, 'passage')}, counted on this '
           "phone from the installed text. A passage is a writer's when the Catena prints it under "
           "that writer's name; \"Pseudo-\" writers are counted apart from the writers they are "
-          "named after. Dates are the Catena's own list of authors'.",
+          "named after. Dates are as the Catena's own list of authors gives them.",
           style: muted,
         ),
         const SizedBox(height: 8),
