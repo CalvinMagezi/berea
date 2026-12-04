@@ -104,7 +104,15 @@ void main() {
       final size = tester.getSize(action(a));
       expect(size.width >= 48 && size.height >= 48, isTrue, reason: '$a is a 48 px target');
     }
-    expect(action('Words'), findsNothing, reason: 'Words sits under More');
+    for (final a in ['Words', 'Commentary']) {
+      final size = tester.getSize(action(a));
+      expect(size.width >= 48 && size.height >= 48, isTrue, reason: '$a is a 48 px target');
+    }
+    expect(
+      tester.getCenter(action('Words')).dy,
+      greaterThan(tester.getCenter(action('Highlight')).dy),
+      reason: 'Words and Commentary sit in a row of their own, not under More',
+    );
   });
 
   testWidgets('tapping a BSB heading selects its section, and tapping again clears it', (
@@ -166,7 +174,7 @@ void main() {
     expect(tester.widget<TextField>(verse).controller!.text, 'John 3:1-2');
   });
 
-  testWidgets('More holds Words, Commentary, Study page, Copy and Share; Copy copies the verse', (
+  testWidgets('More holds This verse, Study page, Copy and Share; Copy copies the verse', (
     tester,
   ) async {
     final state = await pumpSelected(tester, _roomyPhone, [1]);
@@ -186,10 +194,12 @@ void main() {
     await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
     final ys = [
-      for (final m in ['Words', 'Commentary', 'Study page', 'Copy', 'Share'])
+      for (final m in ['This verse', 'Study page', 'Copy', 'Share'])
         tester.getCenter(find.text(m)).dy,
     ];
     expect(ys, [...ys]..sort());
+    expect(find.text('Words'), findsOneWidget, reason: 'the button only, not a menu row');
+    expect(find.text('Commentary'), findsOneWidget);
 
     await tester.tap(find.text('Copy'));
     await tester.pumpAndSettle();

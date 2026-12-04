@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:berea_harness/berea_harness.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -37,7 +39,9 @@ const parallelSideBySideWidth = 560.0;
 /// Tip T14, shown once on the first chapter until it is dismissed.
 const _tipKey = 'tipT14Done';
 const tipsOffKey = 'tipsOff';
-const tipT14 = 'Tap a verse to highlight it, write a note or pray it.';
+const tipT14 =
+    'Tap a verse to highlight it, write a note or pray it. Press and hold a word to see its '
+    'Hebrew or Greek.';
 
 /// Where the tip sits above the chapter bar, with no selection card under it.
 const _tipGap = 16.0;
@@ -202,14 +206,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return [hit.word, ?lemma, ?code].join(' · ');
   }
 
-  void _studyWord(Verse v, ({String word, int index, int occurrence}) hit) => showWordStudy(
-    context,
-    s,
-    Ref(book, chapter, v.verse),
-    english: hit.word,
-    occurrence: hit.occurrence,
-    wordIndex: hit.index,
-  );
+  void _studyWord(Verse v, ({String word, int index, int occurrence}) hit) {
+    unawaited(s.markWordPressLearned());
+    showWordStudy(
+      context,
+      s,
+      Ref(book, chapter, v.verse),
+      english: hit.word,
+      occurrence: hit.occurrence,
+      wordIndex: hit.index,
+    );
+  }
 
   /// Item heights vary and the list builds lazily, so this jumps to an estimate first (which
   /// builds the verse) and then aligns exactly once the verse's widget exists.
@@ -452,6 +459,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     onClear: () => setState(_selected.clear),
     section: section?.text,
     onStudySection: section == null ? null : () => _studySection(section),
+    teachWordPress: !wide && !s.wordPressLearned,
   );
 
   Future<void> _pickChapter() async {
@@ -514,7 +522,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ],
             onChanged: (t) => s.updateSettings(s.settings.copyWith(translation: t)),
           ),
-          const SizedBox(width: 12),
+          // A phone has no sidebar, so Settings is here, as in the other places.
+          if (wide) const SizedBox(width: 12) else SettingsButton(state: s),
         ],
       ),
       // With verses selected, a sideways swipe on the verse itself opens Words or Commentary, as
@@ -589,8 +598,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                                       textKey: _textKeys.putIfAbsent(v.verse, GlobalKey.new),
                                       labelFor: (hit) => _pressLabel(v, hit),
                                       onWord: (hit) => _studyWord(v, hit),
-                                      onVerse: () =>
-                                          showInterlinear(context, s, Ref(book, chapter, v.verse)),
+                                      onVerse: () {
+                                        unawaited(s.markWordPressLearned());
+                                        showInterlinear(context, s, Ref(book, chapter, v.verse));
+                                      },
                                       onTap: () => setState(
                                         () =>
                                             on ? _selected.remove(v.verse) : _selected.add(v.verse),
