@@ -1,6 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:berea/app_update.dart';
+import 'package:berea/pinned_download.dart';
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -16,8 +21,7 @@ String _release(String tag, {String? digest = 'sha256:$_sha', String assetName =
           'name': assetName,
           'size': 60000000,
           'digest': ?digest,
-          'browser_download_url':
-              'https://github.com/CalvinMagezi/berea/releases/download/$tag/$assetName',
+          'browser_download_url': 'https://github.com/CalvinMagezi/berea/releases/download/$tag/$assetName',
         },
       ],
     });
@@ -173,6 +177,353 @@ void main() {
       await s.setCheckOnOpen(false);
       expect(s.available, isNull);
       expect(s.checkOnOpen, isFalse);
+    });
+  });
+
+  group('updating', () {
+    late Directory cache;
+    late SharedPreferences prefs;
+
+    setUp(() async {
+      cache = Directory.systemTemp.createTempSync('berea-update-test');
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+    });
+    tearDown(() => cache.deleteSync(recursive: true));
+
+    final release = ReleaseInfo(
+      version: AppVersion.tryParse('0.9.1')!,
+      apk: Uri.parse('https://github.com/CalvinMagezi/berea/releases/download/v0.9.1/$updateAssetName'),
+      sha256: _sha,
+      bytes: 100,
+    );
+
+    // A service that has already found [release]; the network, the installer and the clock
+    // are the test's own.
+    Future<UpdateService> ready({
+      required UpdateFetch download,
+      Future<bool> Function()? canInstall,
+      Future<String?> Function(String)? install,
+      List<Duration>? waits,
+    }) async {
+      prefs.setString('updateRelease', release.toJson());
+      final s = UpdateService(
+        prefs,
+        supported: true,
+        currentVersion: () async => AppVersion.tryParse('0.9.0'),
+        cacheDir: () async => cache,
+        download: download,
+        canInstall: canInstall ?? () async => true,
+        requestInstall: () async {},
+        install: install ?? (_) async => 'started',
+        pause: (d) async => waits?.add(d),
+      );
+      await s.restore();
+      return s;
+    }
+
+    Future<void> writes(File part, [int bytes = 100]) async => part.writeAsBytes(List.filled(bytes, 7));
+    final alwaysMatches = hashCheck;
+    setUpAll(() => hashCheck = (_, _) async => true);
+    tearDownAll(() => hashCheck = alwaysMatches);
+
+    test('a release found yesterday is still offered after Berea was restarted', () async {
+      final s = await ready(
+        download: (_, _, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {},
+      );
+      expect(s.available?.version.toString(), '0.9.1');
+      expect(s.stage, UpdateStage.idle);
+    });
+
+    test('a stored release the app has since caught up with is dropped', () async {
+      prefs.setString('updateRelease', release.toJson());
+      final s = UpdateService(
+        prefs,
+        supported: true,
+        currentVersion: () async => AppVersion.tryParse('0.9.1'),
+      );
+      await s.restore();
+      expect(s.available, isNull);
+      expect(prefs.getString('updateRelease'), isNull);
+    });
+
+    test('downloads, then opens the installer with the checked file', () async {
+      String? opened;
+      final s = await ready(
+        download:
+            (url, part, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {
+              expect(url, release.apk);
+              expect(sha256, _sha);
+              await writes(part);
+            },
+        install: (path) async => opened = path,
+      );
+      await s.update();
+      expect(s.stage, UpdateStage.idle);
+      expect(opened, endsWith('updates/Berea-0.9.1.apk'));
+      expect(File(opened!).existsSync(), isTrue);
+      expect(File('$opened.part').existsSync(), isFalse);
+    });
+
+    test('asks to allow installs before downloading, and downloads nothing until it is allowed', () async {
+      var downloads = 0;
+      var asked = 0;
+      final s = UpdateService(
+        prefs,
+        supported: true,
+        currentVersion: () async => AppVersion.tryParse('0.9.0'),
+        cacheDir: () async => cache,
+        canInstall: () async => false,
+        requestInstall: () async => asked++,
+        download: (_, _, {required sha256, required maxBytes, required timeout, onProgress, stop}) async =>
+            downloads++,
+      );
+      prefs.setString('updateRelease', release.toJson());
+      await s.restore();
+      await s.update();
+      expect(downloads, 0);
+      expect(asked, 1);
+      expect(s.stage, UpdateStage.failed);
+      expect(s.failure, contains('Allow Berea to install apps'));
+    });
+
+    test('a connection that drops is retried, and each try continues the same part', () async {
+      var tries = 0;
+      final waits = <Duration>[];
+      final s = await ready(
+        waits: waits,
+        download: (_, part, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {
+          tries++;
+          if (tries < 3) {
+            await writes(part, tries * 10);
+            throw const SocketException('Connection reset by peer');
+          }
+          await writes(part);
+        },
+      );
+      await s.update();
+      expect(tries, 3);
+      expect(s.stage, UpdateStage.idle);
+      expect(waits, [const Duration(seconds: 2), const Duration(seconds: 4)]);
+    });
+
+    test(
+      'a connection that never comes back fails with a message, not a crash, and Try again resumes',
+      () async {
+        var up = false;
+        final s = await ready(
+          download:
+              (_, part, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {
+                if (!up) {
+                  await writes(part, 40);
+                  throw TimeoutException('no bytes');
+                }
+                expect(part.lengthSync(), 40, reason: 'the 40 bytes already saved are still there');
+                await writes(part);
+              },
+        );
+        await s.update();
+        expect(s.stage, UpdateStage.failed);
+        expect(s.failure, contains('connection kept dropping'));
+        up = true;
+        await s.update();
+        expect(s.stage, UpdateStage.idle);
+        expect(s.failure, isNull);
+      },
+    );
+
+    test('a file that is gone is not retried', () async {
+      var tries = 0;
+      final s = await ready(
+        download: (_, _, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {
+          tries++;
+          throw const HttpException('The download failed (HTTP 404).');
+        },
+      );
+      await s.update();
+      expect(tries, 1);
+      expect(s.stage, UpdateStage.failed);
+    });
+
+    test('a download that fails its checksum is fetched once more from the start, then refused', () async {
+      var tries = 0;
+      final s = await ready(
+        download: (_, _, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {
+          tries++;
+          throw const DownloadDamaged('The download does not match the published file.');
+        },
+      );
+      await s.update();
+      expect(tries, 2);
+      expect(s.failure, contains('did not match'));
+    });
+
+    test('a full phone says so', () async {
+      final s = await ready(
+        download: (_, _, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {
+          throw const FileSystemException('write failed', '/x', OSError('No space left on device', 28));
+        },
+      );
+      await s.update();
+      expect(s.failure, contains('not enough free space'));
+    });
+
+    test('an installer that cannot open fails softly and keeps the download', () async {
+      final s = await ready(
+        download: (_, part, {required sha256, required maxBytes, required timeout, onProgress, stop}) =>
+            writes(part),
+        install: (_) async => throw PlatformException(code: 'no_installer'),
+      );
+      await s.update();
+      expect(s.stage, UpdateStage.failed);
+      expect(s.failure, contains('no installer'));
+      expect(File('${cache.path}/updates/Berea-0.9.1.apk').existsSync(), isTrue);
+    });
+
+    test('an installer the app lacks entirely fails softly too', () async {
+      final s = await ready(
+        download: (_, part, {required sha256, required maxBytes, required timeout, onProgress, stop}) =>
+            writes(part),
+        install: (_) async => throw MissingPluginException(),
+      );
+      await s.update();
+      expect(s.stage, UpdateStage.failed);
+    });
+
+    test('pausing keeps the part, and the next tap continues it', () async {
+      final started = Completer<void>();
+      late UpdateService s;
+      s = await ready(
+        download: (_, part, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {
+          await writes(part, 30);
+          started.complete();
+          await stop;
+          throw const DownloadStopped();
+        },
+      );
+      final running = s.update();
+      await started.future;
+      s.stop();
+      await running;
+      expect(s.stage, UpdateStage.idle);
+      expect(s.paused, isTrue);
+      expect(File('${cache.path}/updates/Berea-0.9.1.apk.part').lengthSync(), 30);
+    });
+
+    test('a download from before Berea was closed is installed without fetching again', () async {
+      Directory('${cache.path}/updates').createSync();
+      File('${cache.path}/updates/Berea-0.9.1.apk').writeAsBytesSync([1, 2, 3]);
+      var downloads = 0;
+      String? opened;
+      final s = await ready(
+        download: (_, _, {required sha256, required maxBytes, required timeout, onProgress, stop}) async =>
+            downloads++,
+        install: (p) async => opened = p,
+      );
+      await s.update();
+      expect(downloads, 0);
+      expect(opened, isNotNull);
+    });
+
+    test('a download that was cut by Android closing Berea is reported, with Try again', () async {
+      prefs.setString('updateRelease', release.toJson());
+      prefs.setString('updateBusy', '0.9.1');
+      final s = UpdateService(
+        prefs,
+        supported: true,
+        currentVersion: () async => AppVersion.tryParse('0.9.0'),
+      );
+      await s.restore();
+      expect(s.stage, UpdateStage.failed);
+      expect(s.failure, contains('closed while it was updating'));
+    });
+
+    test('only an older version’s leftovers are cleared, never this version’s part', () async {
+      final dir = Directory('${cache.path}/updates')..createSync();
+      File('${dir.path}/Berea-0.9.0.apk').writeAsBytesSync([1]);
+      File('${dir.path}/Berea-0.9.1.apk.part').writeAsBytesSync([1, 2]);
+      File('${dir.path}/Berea-0.9.1.apk.part.json').writeAsStringSync('{}');
+      final s = await ready(
+        download: (_, part, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {
+          expect(part.lengthSync(), 2);
+          await writes(part);
+        },
+      );
+      await s.update();
+      expect(File('${dir.path}/Berea-0.9.0.apk').existsSync(), isFalse);
+    });
+  });
+
+  group('a real connection that keeps breaking', () {
+    test('three cut connections still end in one whole, checked file, each try resuming', () async {
+      final body = List<int>.generate(300 * 1024, (i) => i % 251);
+      final pin = hexOf((await Sha256().hash(body)).bytes);
+      final ranges = <String?>[];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((req) async {
+        ranges.add(req.headers.value('range'));
+        final res = req.response;
+        res.headers.set('etag', '"v1"');
+        final range = req.headers.value('range');
+        final from = range == null ? 0 : int.parse(RegExp(r'bytes=(\d+)-').firstMatch(range)![1]!);
+        if (range != null) {
+          res.statusCode = HttpStatus.partialContent;
+          res.headers.set('content-range', 'bytes $from-${body.length - 1}/${body.length}');
+        }
+        res.contentLength = body.length - from;
+        res.bufferOutput = false;
+        if (ranges.length <= 3) {
+          // Send 80 KB, then drop the connection mid-body, as a weak mobile signal does.
+          final socket = await res.detachSocket();
+          socket.add(body.sublist(from, from + 80 * 1024));
+          await socket.flush();
+          socket.destroy();
+          return;
+        }
+        res.add(body.sublist(from));
+        await res.close();
+      });
+      final cache = Directory.systemTemp.createTempSync('berea-update-e2e');
+      addTearDown(() async {
+        await server.close(force: true);
+        cache.deleteSync(recursive: true);
+      });
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final release = ReleaseInfo(
+        version: AppVersion.tryParse('0.9.1')!,
+        apk: Uri.parse('https://github.com/CalvinMagezi/berea/x.apk'),
+        sha256: pin,
+        bytes: body.length,
+      );
+      prefs.setString('updateRelease', release.toJson());
+      String? opened;
+      final s = UpdateService(
+        prefs,
+        supported: true,
+        currentVersion: () async => AppVersion.tryParse('0.9.0'),
+        cacheDir: () async => cache,
+        canInstall: () async => true,
+        // The release is on GitHub; the test's own server stands in for it.
+        download: (url, part, {required sha256, required maxBytes, required timeout, onProgress, stop}) =>
+            downloadPinnedResumable(
+              Uri.parse('http://${server.address.host}:${server.port}/apk'),
+              part,
+              sha256: sha256,
+              maxBytes: maxBytes,
+              timeout: timeout,
+              onProgress: onProgress,
+              stop: stop,
+            ),
+        install: (path) async => opened = path,
+        pause: (_) async {},
+      );
+      await s.restore();
+      await s.update();
+      expect(s.failure, isNull);
+      expect(s.stage, UpdateStage.idle);
+      expect(File(opened!).readAsBytesSync(), body);
+      expect(ranges, [null, 'bytes=${80 * 1024}-', 'bytes=${160 * 1024}-', 'bytes=${240 * 1024}-']);
     });
   });
 }
