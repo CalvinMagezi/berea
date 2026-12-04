@@ -1,4 +1,5 @@
 export 'src/bible_db.dart';
+export 'src/book_scope.dart';
 export 'src/books.dart';
 export 'src/bsb_marks.dart';
 export 'src/catena.dart';

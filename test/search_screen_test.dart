@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:berea/app_state.dart';
+import 'package:berea/book_scope_bar.dart';
 import 'package:berea/book_words_screen.dart';
 import 'package:berea/commentary_packs.dart';
 import 'package:berea/commentary_sheet.dart';
@@ -68,6 +69,23 @@ void main() {
     // The search runs on another isolate, which only real time advances.
     await tester.runAsync(() => Future<void>.delayed(_searchWait));
     await tester.pumpAndSettle();
+  }
+
+  /// Lets a search that a tap started run to its end, on another isolate.
+  Future<void> searchAgain(WidgetTester tester) async {
+    await tester.pump(_afterDelay);
+    await tester.runAsync(() => Future<void>.delayed(_searchWait));
+    await tester.pumpAndSettle();
+  }
+
+  /// Where the strip's bar for [book] is, so a test can tap it.
+  Offset barOf(WidgetTester tester, int book) {
+    final box = tester.getRect(
+      find.descendant(of: find.byType(BookStrip), matching: find.byType(CustomPaint)).first,
+    );
+    final bar = (box.width - 65 - 4) / 66;
+    final i = book - 1;
+    return Offset(box.left + i * (bar + 1) + (i >= 39 ? 4 : 0) + bar / 2, box.center.dy);
   }
 
   testWidgets('"Jesus" finds verses, under a header that names how they were found', (
@@ -138,8 +156,9 @@ void main() {
     state.db.buildWordIndex();
   }
 
-  /// A commentary pack with two comments on holiness, installed the way a downloaded one is.
-  Future<void> installHolyCommentary(AppState state) async {
+  /// A commentary pack with two comments on holiness, installed the way a downloaded one is. With
+  /// [secondWork], a second work in the pack has one comment on holiness in Romans.
+  Future<void> installHolyCommentary(AppState state, {bool secondWork = false}) async {
     final dir = Directory.systemTemp.createTempSync('berea-search-pack');
     dirs.add(dir);
     final path = '${dir.path}/commentary-core.sqlite';
@@ -160,6 +179,14 @@ void main() {
         "VALUES ('MHCC', ?, ?, ?, ?, ?)",
         e,
       );
+    }
+    if (secondWork) {
+      db
+        ..execute("INSERT INTO modules VALUES ('JFB', 'Jamieson, Fausset and Brown', 'JFB', 'Public domain', 'test', 1)")
+        ..execute(
+          "INSERT INTO entries(module, book, chapter, verse_start, verse_end, html_or_text) "
+          "VALUES ('JFB', 45, 6, 22, 22, 'Holy is the fruit, and the end everlasting life.')",
+        );
     }
     db.execute("INSERT INTO entries_fts(entries_fts) VALUES('rebuild')");
     db.dispose();
@@ -387,5 +414,141 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.textContaining('Nave\'s Topical Bible and Torrey\'s New Topical Textbook'), findsOneWidget);
+  });
+
+  testWidgets('the strip shows where the word is, and a testament narrows every kind of result', (
+    tester,
+  ) async {
+    final state = (await tester.runAsync(open))!;
+    addHolyWords(state);
+    await tester.runAsync(() => installHolyCommentary(state));
+    await search(tester, state, 'Holy');
+    expect(find.byType(BookStrip), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Whole Bible'), findsOneWidget);
+    expect(find.textContaining('Tap a bar to narrow to that book.'), findsOneWidget);
+    expect(find.textContaining('Leviticus 19:2'), findsWidgets);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Old Testament'));
+    await searchAgain(tester);
+    expect(find.textContaining('Exact words · '), findsOneWidget);
+    expect(find.textContaining('verses in Old Testament, in Bible order'), findsWidgets);
+    expect(find.textContaining('John 14:26'), findsNothing);
+    expect(find.textContaining('Leviticus 19:2'), findsWidgets);
+    expect(find.textContaining('not used in Old Testament'), findsOneWidget, reason: 'hagios is Greek');
+    expect(find.textContaining('used 1 time in 1 verse of STEPBible\'s Leningrad text in Old Testament'), findsOneWidget);
+    expect(find.textContaining('Commentary on Old Testament · 1 comment in 1 work'), findsOneWidget);
+    expect(find.byType(BookStrip), findsOneWidget, reason: 'the whole Bible is still drawn');
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Whole Bible'));
+    await searchAgain(tester);
+    expect(find.textContaining('in Old Testament'), findsNothing);
+    expect(find.textContaining('Commentary · 2 comments in 1 work'), findsOneWidget);
+  });
+
+  testWidgets('a tap on a bar picks the book under it, and a second tap widens again', (tester) async {
+    final state = (await tester.runAsync(open))!;
+    await search(tester, state, 'grace');
+    // Romans, where grace is most.
+    await tester.tapAt(barOf(tester, 45));
+    await searchAgain(tester);
+    expect(find.widgetWithText(ChoiceChip, 'Romans'), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Romans')).selected, isTrue);
+    expect(find.textContaining('verses in Romans, in Bible order'), findsWidgets);
+    expect(find.textContaining('Romans · '), findsWidgets, reason: 'the line under the strip names the book');
+    expect(find.textContaining('Tap its bar again to widen.'), findsOneWidget);
+    expect(find.textContaining('Matthew 1:1'), findsNothing);
+
+    await tester.tapAt(barOf(tester, 45));
+    await searchAgain(tester);
+    expect(find.textContaining('in Romans'), findsNothing);
+    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Whole Bible')).selected, isTrue);
+  });
+
+  testWidgets('the Book choice lists the 66 books with their counts, and a scope with nothing says so', (
+    tester,
+  ) async {
+    final state = (await tester.runAsync(open))!;
+    await search(tester, state, 'grace');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Book'));
+    await tester.pumpAndSettle();
+    Finder inList(String text) => find.descendant(of: find.byType(BottomSheet), matching: find.text(text));
+    expect(inList('Old Testament'), findsOneWidget);
+    expect(inList('Genesis'), findsOneWidget);
+    expect(inList('none'), findsWidgets, reason: 'a book with no verse of grace says so');
+    await tester.ensureVisible(inList('Obadiah'));
+    await tester.pumpAndSettle();
+    await tester.tap(inList('Obadiah'));
+    await searchAgain(tester);
+    expect(
+      find.text('Nothing in Obadiah has those words. Pick another book above, or the whole Bible.'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(ChoiceChip, 'Whole Bible'), findsOneWidget, reason: 'the way back is in view');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Whole Bible'));
+    await searchAgain(tester);
+    expect(find.textContaining('Exact words ·'), findsOneWidget);
+  });
+
+  testWidgets('a group shows a hundred verses and reads a hundred more when asked', (tester) async {
+    final state = (await tester.runAsync(open))!;
+    await search(tester, state, 'God');
+    expect(find.textContaining(RegExp(r'Exact words · 100 of [\d,]+ verses, in Bible order')), findsOneWidget);
+    final more = find.textContaining('Show 100 more');
+    await tester.scrollUntilVisible(more, 800, scrollable: find.byType(Scrollable).first);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    // The header scrolled out of the list when the button was reached; bring it back.
+    await tester.scrollUntilVisible(
+      find.textContaining('Exact words ·'),
+      -800,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining(RegExp(r'Exact words · 200 of [\d,]+ verses, in Bible order')), findsOneWidget);
+  });
+
+  testWidgets('each translation is counted, and a tap searches that one without changing the reader', (
+    tester,
+  ) async {
+    final state = (await tester.runAsync(open))!;
+    state.db.importCsv('Book,Chapter,Verse,Text\nJohn,3,16,For God so loved the world\n', 'TST');
+    await search(tester, state, 'God');
+    expect(find.text('Verses with the exact words, by translation'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'TST 1'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is ChoiceChip && (w.label as Text).data!.startsWith('BSB ')), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'TST 1'));
+    await searchAgain(tester);
+    expect(find.text('Exact words · 1 verse, in Bible order'), findsOneWidget);
+    expect(find.textContaining('John 3:16'), findsWidgets);
+    expect(state.settings.translation, isNot('TST'), reason: 'reading keeps its own translation');
+  });
+
+  testWidgets('a commentary work can be picked, and the others stay offered', (tester) async {
+    final state = (await tester.runAsync(open))!;
+    await tester.runAsync(() => installHolyCommentary(state, secondWork: true));
+    await search(tester, state, 'Holy');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Commentary 3'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ChoiceChip, 'All works 3'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, "Matthew Henry's Concise Commentary 2"), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Jamieson, Fausset and Brown 1'));
+    await searchAgain(tester);
+    expect(find.textContaining('Commentary · 1 comment in 1 work'), findsOneWidget);
+    expect(find.textContaining('Romans 6:22'), findsOneWidget);
+    expect(find.textContaining('Leviticus 19:2'), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, "Matthew Henry's Concise Commentary 2"), findsOneWidget);
+  });
+
+  testWidgets('clearing the box forgets the scope, as Berea keeps no search history', (tester) async {
+    final state = (await tester.runAsync(open))!;
+    await search(tester, state, 'grace');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'New Testament'));
+    await searchAgain(tester);
+    expect(find.textContaining('in New Testament'), findsWidgets);
+    await tester.tap(find.byTooltip('Clear'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'grace');
+    await searchAgain(tester);
+    expect(find.textContaining('in New Testament'), findsNothing);
+    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Whole Bible')).selected, isTrue);
   });
 }

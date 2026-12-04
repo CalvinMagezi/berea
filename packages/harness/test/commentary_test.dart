@@ -491,6 +491,56 @@ void main() {
         expect(found.totals, {'MHCC': 9});
       });
 
+      group('narrowed to books and works', () {
+        CommentaryLibrary withHoly() => opened({
+          'core': [
+            ['MHCC', 3, 11, 44, 45, 'Be ye holy; for I am holy.'],
+            ['MHCC', 3, 19, 2, 2, 'Holy, because the LORD is holy.'],
+            ['MHCC', 45, 6, 19, 19, 'Holy living is the fruit of grace.'],
+            ['JFB', 3, 1, 1, 1, 'The holy God made apart a people.'],
+            ['JFB', 66, 4, 8, 8, 'Holy, holy, holy.'],
+            ['TSK', 45, 1, 7, 7, 'saints'],
+          ],
+          'wesley': [
+            ['Wesley', 62, 1, 15, 16, 'As he which hath called you is holy, be ye holy.'],
+          ],
+        });
+
+        test('a scope lists and counts only the comments on those books', () {
+          lib = withHoly();
+          final nt = lib.search('holy', scope: const BookScope.newTestament());
+          expect(nt.totals, {'JFB': 1, 'MHCC': 1, 'Wesley': 1});
+          expect(nt.total, 3);
+          expect({for (final h in nt.hits) h.book}, {45, 62, 66});
+          final romans = lib.search('holy', scope: const BookScope.book(45));
+          expect(romans.totals, {'MHCC': 1});
+          expect(romans.hits.single.chapter, 6);
+          expect(lib.search('holy', scope: const BookScope.book(1)).hits, isEmpty);
+        });
+
+        test('the books and works of the whole answer are counted whatever the scope', () {
+          lib = withHoly();
+          final whole = lib.search('holy');
+          expect(whole.byBook, {3: 3, 45: 1, 62: 1, 66: 1});
+          expect(whole.byWork, {'JFB': 2, 'MHCC': 3, 'Wesley': 1});
+          final narrowed = lib.search('holy', scope: const BookScope.book(45));
+          expect(narrowed.byBook, whole.byBook);
+          expect(narrowed.byWork, {'MHCC': 1});
+        });
+
+        test('a work filter lists one work, and the other works are still offered', () {
+          lib = withHoly();
+          final jfb = lib.search('holy', works: {'JFB'});
+          expect(jfb.totals, {'JFB': 2});
+          expect(jfb.hits.map((h) => h.module).toSet(), {'JFB'});
+          expect(jfb.byWork, {'JFB': 2, 'MHCC': 3, 'Wesley': 1});
+          expect(jfb.byBook, {3: 1, 66: 1});
+          final both = lib.search('holy', works: {'JFB'}, scope: const BookScope.newTestament());
+          expect(both.totals, {'JFB': 1});
+          expect(both.byWork, {'JFB': 1, 'MHCC': 1, 'Wesley': 1});
+        });
+      });
+
       test('a form of the word matches and is marked, and the snippet is cut at word edges', () {
         final filler = List.filled(60, 'plain words fill the space').join(' ');
         lib = opened({
