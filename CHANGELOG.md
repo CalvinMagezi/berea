@@ -23,6 +23,19 @@ and your own words, and nothing in it writes text for you.
   bar away until the next release. Settings, Updates, turns the look off and has Check now. It
   sends nothing about you. Releases are now built and signed in CI (Actions, Release), so a
   phone no longer needs a cable and a laptop; see docs/releasing.md.
+- **Commentary opens where it names your verse.** When a comment covers a run of verses and one
+  of its paragraphs opens with your verse ("Verse 3", "Ver. 3", "v. 3", or "Isa 1:3"), the comment
+  opens there, with a bar in the margin and a line saying "Paragraph 6 of 9 names verse 3". What
+  comes before it is one tap away, what follows is below, and Read all opens the whole comment at
+  that paragraph with the earlier ones above. A comment that never opens a paragraph with the verse
+  shows as it did: Berea does not guess.
+- **Catena Aurea, one writer at a time.** Aquinas's Catena on the Gospels is split into the
+  passages of each writer it quotes, each under that writer's name, the Catena's own label for the
+  passage as printed, and the date the Catena's list of authors gives. A row above lists the
+  writers with how many passages each has; choosing one shows only theirs. Pseudo-Chrysostom and
+  the Gloss are kept apart from Chrysostom and the Fathers. Nothing is added or reordered, a
+  label the list does not give stays with the passage before it, and Keep in a notebook files one
+  writer's passage under their name. No new download: the installed pack is read differently.
 - **Removed:** Study (the chat), Ask, Go deeper, drafting a study page, Listen, voice questions and
   dictation, the helper download and its settings, and Gemma and Ollama support. The Android APK is
   58 MB where 0.8.0 was 102 MB. Updating deletes the downloaded model and voice files, which can free
