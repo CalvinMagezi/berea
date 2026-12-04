@@ -231,7 +231,9 @@ flutter test integration_test -d macos   # notebooks smoke test, real app, throw
 `bin/search_check.dart` cuts four words from a sample of BSB verses and checks the verse is found,
 checks that 500 sampled words each return a result, and times the searches.
 
-Release (builds the data, runs every check, builds Android and macOS, tags):
+Release. Android is built and signed in CI (Actions, Release; steps in `docs/releasing.md`). A Mac
+build, which CI does not make, comes from this script (builds the data, runs every check, builds
+Android and macOS, tags):
 
 ```bash
 tool/release.sh 0.3.0
