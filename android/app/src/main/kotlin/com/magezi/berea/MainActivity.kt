@@ -2,6 +2,8 @@ package com.magezi.berea
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.Context
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -21,6 +23,10 @@ class MainActivity : FlutterActivity() {
                     // Whether Android already lets Berea install apps. Asked before a download starts, so a
                     // reader on a slow connection is never made to fetch 60 MB only to be stopped at the end.
                     "canInstallApks" -> result.success(packageManager.canRequestPackageInstalls())
+                    // Whether Android treats the connection in use as metered. A phone on another phone's
+                    // hotspot reports Wi-Fi to the connectivity plugin, but Android flags that network as
+                    // metered, so this is how a download there is told apart from one on free Wi-Fi.
+                    "isMetered" -> result.success(isMetered())
                     // Opens the screen where the reader allows Berea to install apps.
                     "requestInstallPermission" -> result.success(openInstallPermission())
                     // Hands a downloaded update to Android's installer, which asks the reader to confirm
@@ -37,6 +43,17 @@ class MainActivity : FlutterActivity() {
                 }
             }
     }
+
+    // Null when there is no connection manager or no active network, so Dart keeps what the
+    // connectivity plugin said instead of guessing.
+    private fun isMetered(): Boolean? =
+        try {
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.let {
+                if (it.activeNetwork == null) null else it.isActiveNetworkMetered
+            }
+        } catch (e: SecurityException) {
+            null
+        }
 
     private fun openInstallPermission(): String {
         startActivity(

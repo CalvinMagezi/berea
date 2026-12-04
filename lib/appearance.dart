@@ -19,6 +19,43 @@ double nearestTextScale(double? saved) {
 
 String textScaleLabel(double scale) => '${(scale * 100).round()}%';
 
+/// How far apart the lines of Scripture and commentary sit, as a multiple of what Berea always
+/// used (1.5 for most text, 1.6 for the chapter itself). 1.0 is that, so nobody's page changes
+/// until they choose. A page of Luganda or Swahili runs longer than English, and a phone in
+/// sunlight reads better with air between the lines, so both directions are offered.
+const lineSpacingSteps = [0.9, 1.0, 1.15, 1.3];
+const defaultLineSpacing = 1.0;
+
+/// The step nearest [saved]; the default when nothing, or something unreadable, was saved.
+double nearestLineSpacing(double? saved) {
+  if (saved == null || !saved.isFinite) return defaultLineSpacing;
+  var best = lineSpacingSteps.first;
+  for (final step in lineSpacingSteps) {
+    if ((step - saved).abs() < (best - saved).abs()) best = step;
+  }
+  return best;
+}
+
+String lineSpacingLabel(double spacing) => switch (nearestLineSpacing(spacing)) {
+  < 1.0 => 'Tight',
+  1.0 => 'Standard',
+  < 1.2 => 'Roomy',
+  _ => 'Airy',
+};
+
+/// Carries the reader's line spacing down to every text that shows Scripture or commentary.
+class LineSpacingScope extends InheritedWidget {
+  final double spacing;
+  const LineSpacingScope({super.key, required this.spacing, required super.child});
+
+  @override
+  bool updateShouldNotify(LineSpacingScope old) => old.spacing != spacing;
+}
+
+/// The reader's line spacing here; the default where nothing provides one.
+double lineSpacingOf(BuildContext context) =>
+    context.dependOnInheritedWidgetOfExactType<LineSpacingScope>()?.spacing ?? defaultLineSpacing;
+
 /// The theme saved under [name]; the device's own until the reader chooses.
 ThemeMode themeModeFromName(String? name) =>
     ThemeMode.values.where((m) => m.name == name).firstOrNull ?? ThemeMode.system;
@@ -55,19 +92,23 @@ Widget withAppTextScale(BuildContext context, double factor, Widget child) {
   );
 }
 
-/// Theme and text size, as Settings shows them. A choice takes effect at once, so the reader
+/// Theme, text size and line spacing, as Settings shows them. A choice takes effect at once, so the reader
 /// sees what it does as they pick it, and stays after Cancel.
 class AppearanceSection extends StatelessWidget {
   final ThemeMode themeMode;
   final double textScale;
+  final double lineSpacing;
   final ValueChanged<ThemeMode> onThemeMode;
   final ValueChanged<double> onTextScale;
+  final ValueChanged<double> onLineSpacing;
   const AppearanceSection({
     super.key,
     required this.themeMode,
     required this.textScale,
+    required this.lineSpacing,
     required this.onThemeMode,
     required this.onTextScale,
+    required this.onLineSpacing,
   });
 
   @override
@@ -75,6 +116,8 @@ class AppearanceSection extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final index = textScaleSteps.indexOf(nearestTextScale(textScale));
     final last = textScaleSteps.length - 1;
+    final spacingIndex = lineSpacingSteps.indexOf(nearestLineSpacing(lineSpacing));
+    final spacingLast = lineSpacingSteps.length - 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -134,6 +177,26 @@ class AppearanceSection extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: Text('Line spacing', style: Theme.of(context).textTheme.bodyMedium)),
+            Text(
+              lineSpacingLabel(lineSpacingSteps[spacingIndex]),
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+        Slider(
+          value: spacingIndex.toDouble(),
+          min: 0,
+          max: spacingLast.toDouble(),
+          divisions: spacingLast,
+          label: lineSpacingLabel(lineSpacingSteps[spacingIndex]),
+          semanticFormatterCallback: (v) =>
+              'Line spacing ${lineSpacingLabel(lineSpacingSteps[v.round().clamp(0, spacingLast)])}',
+          onChanged: (v) => onLineSpacing(lineSpacingSteps[v.round().clamp(0, spacingLast)]),
+        ),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -141,8 +204,9 @@ class AppearanceSection extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
-            'The Lord is my shepherd; I shall not want.',
-            style: scriptureStyle(context).copyWith(fontSize: 18, height: 1.6),
+            'The Lord is my shepherd; I shall not want. He makes me lie down in green pastures; '
+            'he leads me beside still waters.',
+            style: scriptureStyle(context).copyWith(fontSize: 18, height: 1.6 * lineSpacing),
           ),
         ),
       ],

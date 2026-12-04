@@ -305,7 +305,7 @@ class _AnchoredText extends StatelessWidget {
       budget -= p.length;
       final body = SelectableText(
         fits ? p : '${p.substring(0, p.length + budget).trimRight()}…',
-        style: _commentStyle,
+        style: readingStyle(context),
       );
       shown.add(
         i == from
@@ -335,7 +335,7 @@ class _AnchoredText extends StatelessWidget {
           for (final p in paragraphs.take(from))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: SelectableText(p, style: _commentStyle),
+              child: SelectableText(p, style: readingStyle(context)),
             ),
         ...shown,
         if (cut)
@@ -452,7 +452,7 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
           padding: const EdgeInsets.only(bottom: 10),
           child: SelectableText(
             part.text,
-            style: _commentStyle.copyWith(
+            style: readingStyle(context).copyWith(
               fontStyle: FontStyle.italic,
               color: scheme.onSurfaceVariant,
             ),
@@ -463,7 +463,7 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
           padding: const EdgeInsets.only(bottom: 10),
           child: SelectableText(
             '${part.label}: ${part.text}',
-            style: _commentStyle.copyWith(color: scheme.onSurfaceVariant),
+            style: readingStyle(context).copyWith(color: scheme.onSurfaceVariant),
           ),
         );
       case CatenaKind.quotation:
@@ -523,8 +523,6 @@ class _Muted extends StatelessWidget {
       Text(text, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant));
 }
 
-const _commentStyle = TextStyle(height: 1.5);
-
 /// A comment, cut to a preview when long; the whole text opens on its own page.
 class _CommentText extends StatelessWidget {
   final String text;
@@ -533,11 +531,11 @@ class _CommentText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (text.length <= commentaryPreviewChars) return SelectableText(text, style: _commentStyle);
+    if (text.length <= commentaryPreviewChars) return SelectableText(text, style: readingStyle(context));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${text.substring(0, commentaryPreviewChars).trimRight()}…', style: _commentStyle),
+        Text('${text.substring(0, commentaryPreviewChars).trimRight()}…', style: readingStyle(context)),
         TextButton(
           style: TextButton.styleFrom(padding: EdgeInsets.zero),
           onPressed: () => _openFullComment(context, title, text),
@@ -585,7 +583,7 @@ class _FullComment extends StatelessWidget {
     final color = Theme.of(context).colorScheme.primary;
     Widget paragraph(int i) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: SelectableText(paragraphs[i], style: _commentStyle),
+      child: SelectableText(paragraphs[i], style: readingStyle(context)),
     );
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -627,7 +625,7 @@ class _FullComment extends StatelessWidget {
                                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                            SelectableText(paragraphs[index], style: _commentStyle),
+                            SelectableText(paragraphs[index], style: readingStyle(context)),
                           ],
                         ),
                       ),

@@ -23,6 +23,19 @@ void main() {
       expect(back.textScale, 1.5);
     });
 
+    test('line spacing survives a restart, and an unpicked value falls back to the nearest step', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      expect(Settings.load(prefs).lineSpacing, 1.0, reason: 'nobody\'s page changes until they choose');
+      await const Settings(lineSpacing: 1.3).save(prefs);
+      expect(Settings.load(prefs).lineSpacing, 1.3);
+      expect(nearestLineSpacing(null), 1.0);
+      expect(nearestLineSpacing(double.infinity), 1.0);
+      expect(nearestLineSpacing(0.1), 0.9);
+      expect(nearestLineSpacing(5), 1.3);
+      expect(nearestLineSpacing(1.1), 1.15);
+    });
+
     test('a value nobody could have picked falls back to the nearest step or the default', () {
       expect(nearestTextScale(null), 1.0);
       expect(nearestTextScale(double.nan), 1.0);
@@ -72,13 +85,47 @@ void main() {
     });
   });
 
+  group('line spacing', () {
+    double heightOf(WidgetTester tester) => tester.widget<RichText>(
+      find.descendant(of: find.byKey(const Key('probe')), matching: find.byType(RichText)),
+    ).text.style!.height!;
+
+    Future<void> pump(WidgetTester tester, {double? spacing}) async {
+      Widget probe() => Builder(
+        builder: (context) => Text('verse', key: const Key('probe'), style: scriptureStyle(context)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: bereaTheme(Brightness.light),
+          home: spacing == null ? probe() : LineSpacingScope(spacing: spacing, child: probe()),
+        ),
+      );
+    }
+
+    testWidgets('Scripture keeps its 1.5 until the reader chooses', (tester) async {
+      await pump(tester);
+      expect(heightOf(tester), closeTo(1.5, 0.001));
+      await pump(tester, spacing: 1.0);
+      expect(heightOf(tester), closeTo(1.5, 0.001));
+    });
+
+    testWidgets('a step multiplies the line height and reaches the text at once', (tester) async {
+      await pump(tester, spacing: 1.3);
+      expect(heightOf(tester), closeTo(1.95, 0.001));
+      await pump(tester, spacing: 0.9);
+      expect(heightOf(tester), closeTo(1.35, 0.001));
+    });
+  });
+
   group('the Settings section', () {
     Future<void> show(
       WidgetTester tester, {
       required void Function(ThemeMode) onTheme,
       required void Function(double) onScale,
+      void Function(double)? onSpacing,
       ThemeMode mode = ThemeMode.system,
       double scale = 1.0,
+      double spacing = 1.0,
     }) => tester.pumpWidget(
       MaterialApp(
         theme: bereaTheme(Brightness.light),
@@ -86,8 +133,10 @@ void main() {
           body: AppearanceSection(
             themeMode: mode,
             textScale: scale,
+            lineSpacing: spacing,
             onThemeMode: onTheme,
             onTextScale: onScale,
+            onLineSpacing: onSpacing ?? (_) {},
           ),
         ),
       ),
@@ -105,7 +154,7 @@ void main() {
       double? chosen;
       await show(tester, onTheme: (_) {}, onScale: (s) => chosen = s);
       expect(find.text('100%'), findsOneWidget);
-      final slider = find.byType(Slider);
+      final slider = find.byType(Slider).first;
       expect(find.semantics.byValue('Text size 100%'), findsOneWidget);
       semantics.dispose();
 
@@ -117,6 +166,22 @@ void main() {
       await show(tester, onTheme: (_) {}, onScale: (s) => chosen = s, scale: 1.5);
       await tester.tapAt(Offset(box.left + 4, box.center.dy));
       expect(chosen, textScaleSteps.first);
+    });
+
+    testWidgets('the line spacing slider steps through its words', (tester) async {
+      double? chosen;
+      await show(tester, onTheme: (_) {}, onScale: (_) {}, onSpacing: (s) => chosen = s);
+      expect(find.text('Standard'), findsOneWidget);
+      final box = tester.getRect(find.byType(Slider).last);
+      await tester.tapAt(Offset(box.right - 4, box.center.dy));
+      expect(chosen, lineSpacingSteps.last);
+      await tester.tapAt(Offset(box.left + 4, box.center.dy));
+      expect(chosen, lineSpacingSteps.first);
+
+      await show(tester, onTheme: (_) {}, onScale: (_) {}, spacing: 1.3);
+      expect(find.text('Airy'), findsOneWidget);
+      await show(tester, onTheme: (_) {}, onScale: (_) {}, spacing: 0.9);
+      expect(find.text('Tight'), findsOneWidget);
     });
 
     testWidgets('it shows the saved size and a verse to judge it by', (tester) async {

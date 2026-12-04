@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.1
+
+- **The update asks before it spends your data (Android).** The update bar now says how big the
+  update is (about 58 MB) before you tap anything. Update goes through the same question as a
+  commentary download: on mobile data it shows the size and lets you download now, wait for Wi-Fi
+  or cancel, and with Download only on Wi-Fi it waits without asking. If an earlier try left part of
+  the file on the phone, you are shown only what is left. The bar shows a wait, with Cancel, and
+  Later ends it.
+- **A friend's hotspot is no longer free Wi-Fi (Android).** The connection type alone calls a phone
+  on another phone's hotspot "Wi-Fi", so a download there was started without asking. Berea now
+  also asks Android whether the connection is metered, and treats metered Wi-Fi like mobile data:
+  it asks first, and a download that waits does not start on it. The question names it: "Android
+  marks this Wi-Fi as metered." Limit: Android flags a hotspot as metered when the other phone
+  tells it so or when you mark the network as metered in Android's Wi-Fi settings; a hotspot that
+  does neither still looks free. On iPhone Berea still reads only Wi-Fi or mobile, so a personal
+  hotspot counts as Wi-Fi there.
+- **Line spacing.** Settings, Appearance, has a Line spacing slider next to Text size: Tight,
+  Standard, Roomy and Airy. It sets the space between the lines of the chapter, the parallel
+  translation and commentary, at once and with a verse to judge it by. Standard is what Berea
+  always used, so nothing changes until you choose.
+
 ## 0.9.0
 
 Berea no longer has a chat or a language model. It shows Scripture, counted facts, named sources

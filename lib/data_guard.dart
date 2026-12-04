@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +13,11 @@ enum Link {
 
   /// A mobile data bundle.
   mobile,
+
+  /// Wi-Fi that Android itself marks as metered: most often a hotspot shared from another phone's
+  /// data bundle, or a network the reader marked as metered. It looks like Wi-Fi to the plugin
+  /// and costs like mobile data.
+  meteredWifi,
 
   /// A connection Berea cannot sort into either, such as a VPN or Bluetooth.
   unknown,
@@ -29,6 +35,19 @@ Link linkOf(List<ConnectivityResult> results) {
   return connected.isEmpty ? Link.offline : Link.unknown;
 }
 
+const _appChannel = MethodChannel('berea/app');
+
+/// Whether Android treats the connection in use as one that costs by the byte. This is what
+/// catches a phone on another phone's hotspot, which the connection type alone calls Wi-Fi.
+/// Null when it cannot be read: off Android there is no such method, and nothing here guesses.
+Future<bool?> networkIsMetered() async {
+  try {
+    return await _appChannel.invokeMethod<bool>('isMetered');
+  } on Object {
+    return null;
+  }
+}
+
 /// Megabytes in plain words, for the size a reader is asked to spend.
 String megabytes(int bytes) =>
     bytes < _bytesPerMb ? 'under 1 MB' : '${(bytes / _bytesPerMb).round()} MB';
@@ -44,28 +63,33 @@ const _wifiOnlyKey = 'downloadWifiOnly';
 
 /// Keeps a download from spending a reader's mobile data without their say. On a phone it asks
 /// first, showing the size, on mobile data; with Wi-Fi only on it waits for Wi-Fi instead. It
-/// measures nothing and sends nothing: it reads only whether the phone is on Wi-Fi.
+/// measures nothing and sends nothing: it reads only whether the phone is on Wi-Fi and, on
+/// Android, whether Android calls that connection metered. iPhone has no such read here yet, so
+/// a phone on another phone's hotspot counts as Wi-Fi there.
 ///
 /// A computer is never asked: only Android and iOS have a data bundle to spare.
 class DataGuard extends ChangeNotifier {
   final SharedPreferences _prefs;
   final Future<List<ConnectivityResult>> Function() _check;
   final Stream<List<ConnectivityResult>> Function() _changes;
+  final Future<bool?> Function() _metered;
   final bool _guarding;
 
   /// Downloads that wait for Wi-Fi, by key, started when the phone joins one while Berea is open.
   final _waiting = <String, Future<void> Function()>{};
   StreamSubscription<List<ConnectivityResult>>? _watch;
 
-  /// [check] and [changes] let a test choose the connection; [guarding] turns the guard on off a
-  /// phone.
+  /// [check], [changes] and [metered] let a test choose the connection; [guarding] turns the
+  /// guard on off a phone.
   DataGuard(
     this._prefs, {
     Future<List<ConnectivityResult>> Function()? check,
     Stream<List<ConnectivityResult>> Function()? changes,
+    Future<bool?> Function()? metered,
     bool? guarding,
   }) : _check = check ?? (() => Connectivity().checkConnectivity()),
        _changes = changes ?? (() => Connectivity().onConnectivityChanged),
+       _metered = metered ?? networkIsMetered,
        _guarding = guarding ?? (Platform.isAndroid || Platform.isIOS);
 
   /// Whether a download on mobile data waits for Wi-Fi without asking.
@@ -81,10 +105,22 @@ class DataGuard extends ChangeNotifier {
   Future<Link> link() async {
     if (!_guarding) return Link.wifi;
     try {
-      return linkOf(await _check());
+      final link = linkOf(await _check());
+      return link == Link.wifi && await _isMetered() ? Link.meteredWifi : link;
     } on Object catch (e) {
       debugPrint('The connection could not be read: $e');
       return Link.unknown;
+    }
+  }
+
+  /// Whether Android marks the connection as metered. Anything it cannot say counts as not
+  /// metered, so a phone that cannot be read keeps the plain Wi-Fi it reported.
+  Future<bool> _isMetered() async {
+    try {
+      return await _metered() ?? false;
+    } on Object catch (e) {
+      debugPrint('Whether the connection is metered could not be read: $e');
+      return false;
     }
   }
 
@@ -107,6 +143,13 @@ class DataGuard extends ChangeNotifier {
 
   void _changed(List<ConnectivityResult> results) {
     if (linkOf(results) != Link.wifi) return;
+    unawaited(_startIfFree());
+  }
+
+  /// Starts what waits, unless the Wi-Fi turns out to be metered: then it keeps waiting for the
+  /// next change.
+  Future<void> _startIfFree() async {
+    if (await _isMetered() || _waiting.isEmpty) return;
     final due = _waiting.values.toList();
     _waiting.clear();
     _stopWatching();
@@ -166,7 +209,7 @@ Future<void> startDownload(BuildContext context, DataGuard guard, DownloadReques
       request.say('No connection right now. Connect to Wi-Fi or mobile data and try again.');
     case Link.wifi:
       await request.run();
-    case Link.mobile || Link.unknown:
+    case Link.mobile || Link.meteredWifi || Link.unknown:
       if (guard.wifiOnly) return _wait(guard, request);
       if (!context.mounted) return;
       final choice = await showDialog<_Choice>(
@@ -199,21 +242,32 @@ class _DataDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mobile = link == Link.mobile;
     final scheme = Theme.of(context).colorScheme;
+    final (title, body) = switch (link) {
+      Link.mobile => (
+        'Use mobile data?',
+        '${request.name} is ${request.size}. It would come out of your mobile data. '
+            'On Wi-Fi it costs nothing extra.',
+      ),
+      Link.meteredWifi => (
+        'Is this Wi-Fi free?',
+        'Android marks this Wi-Fi as metered. Often that is another phone sharing its '
+            'mobile data. ${request.name} is ${request.size}, and it could come out of that '
+            "phone's bundle.",
+      ),
+      _ => (
+        'Is this Wi-Fi?',
+        'Berea cannot tell whether this connection is Wi-Fi or mobile data. '
+            '${request.name} is ${request.size}.',
+      ),
+    };
     return AlertDialog(
-      title: Text(mobile ? 'Use mobile data?' : 'Is this Wi-Fi?'),
+      title: Text(title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            mobile
-                ? '${request.name} is ${request.size}. It would come out of your mobile data. '
-                      'On Wi-Fi it costs nothing extra.'
-                : 'Berea cannot tell whether this connection is Wi-Fi or mobile data. '
-                      '${request.name} is ${request.size}.',
-          ),
+          Text(body),
           if (request.alreadyHere case final here?) ...[const SizedBox(height: 8), Text(here)],
           const SizedBox(height: 12),
           Text(

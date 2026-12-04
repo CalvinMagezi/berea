@@ -191,7 +191,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final page = Column(
       children: [
         Expanded(child: body),
-        UpdateBar(updates: s.updates),
+        UpdateBar(updates: s.updates, guard: s.dataGuard),
       ],
     );
     return CallbackShortcuts(

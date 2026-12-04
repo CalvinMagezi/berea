@@ -6,6 +6,7 @@ import 'package:berea/commentary_packs.dart';
 import 'package:berea/data_guard.dart';
 import 'package:berea_harness/berea_harness.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,11 +18,14 @@ void main() {
   late StreamController<List<ConnectivityResult>> changes;
   late List<ConnectivityResult> now;
 
+  var metered = false;
+
   Future<DataGuard> guardOn({
     List<ConnectivityResult> connection = _mobile,
     Map<String, Object> prefs = const {},
     bool? guarding = true,
   }) async {
+    metered = false;
     SharedPreferences.setMockInitialValues(prefs);
     now = connection;
     changes = StreamController<List<ConnectivityResult>>.broadcast();
@@ -30,6 +34,7 @@ void main() {
       await SharedPreferences.getInstance(),
       check: () async => now,
       changes: () => changes.stream,
+      metered: () async => metered,
       guarding: guarding,
     );
   }
@@ -70,6 +75,35 @@ void main() {
       expect(await guard.link(), Link.unknown);
     });
 
+    test('Wi-Fi that Android calls metered is a hotspot, not free Wi-Fi', () async {
+      final guard = await guardOn(connection: _wifi);
+      expect(await guard.link(), Link.wifi);
+      metered = true;
+      expect(await guard.link(), Link.meteredWifi);
+    });
+
+    test('metered says nothing about mobile data, and a phone that cannot say counts as free', () async {
+      final guard = await guardOn();
+      metered = true;
+      expect(await guard.link(), Link.mobile);
+
+      SharedPreferences.setMockInitialValues({});
+      final unreadable = DataGuard(
+        await SharedPreferences.getInstance(),
+        check: () async => _wifi,
+        metered: () async => throw PlatformException(code: 'x'),
+        guarding: true,
+      );
+      expect(await unreadable.link(), Link.wifi);
+      final unknown = DataGuard(
+        await SharedPreferences.getInstance(),
+        check: () async => _wifi,
+        metered: () async => null,
+        guarding: true,
+      );
+      expect(await unknown.link(), Link.wifi);
+    });
+
     test('Wi-Fi only is remembered', () async {
       final guard = await guardOn();
       expect(guard.wifiOnly, isFalse);
@@ -98,6 +132,24 @@ void main() {
       changes.add(_wifi);
       await pumpEventQueue();
       expect(started, 1, reason: 'a download that has started does not start again');
+    });
+
+    test('a wait does not start on metered Wi-Fi, and starts when the Wi-Fi is free', () async {
+      final guard = await guardOn();
+      var started = 0;
+      guard.waitForWifi('update:0.9.1', () async => started++);
+
+      metered = true;
+      changes.add(_wifi);
+      await pumpEventQueue();
+      expect(started, 0, reason: 'a friend\'s hotspot is not Wi-Fi');
+      expect(guard.isWaiting('update:0.9.1'), isTrue);
+
+      metered = false;
+      changes.add(_wifi);
+      await pumpEventQueue();
+      expect(started, 1);
+      expect(guard.isWaiting('update:0.9.1'), isFalse);
     });
 
     test('cancelling a wait means it never starts', () async {
@@ -174,6 +226,21 @@ void main() {
       await asking;
       expect(ran, 0);
       expect(guard.isWaiting('commentary:core'), isFalse);
+    });
+
+    testWidgets('on metered Wi-Fi it asks too, and says why', (tester) async {
+      final guard = await guardOn(connection: _wifi);
+      metered = true;
+      final host = await pumpHost(tester);
+      final asking = startDownload(host, guard, request());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Is this Wi-Fi free?'), findsOneWidget);
+      expect(find.textContaining('another phone sharing its mobile data'), findsOneWidget);
+      expect(find.textContaining('Core commentaries is 19 MB'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await asking;
+      expect(ran, 0);
     });
 
     testWidgets('on mobile data, Download now starts it', (tester) async {

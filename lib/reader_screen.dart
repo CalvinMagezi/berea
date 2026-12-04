@@ -18,6 +18,7 @@ import 'study_page_screen.dart';
 import 'mark_spans.dart';
 import 'section_notebook.dart';
 import 'this_verse_sheet.dart';
+import 'appearance.dart';
 import 'theme.dart';
 import 'today_card.dart';
 import 'word_press.dart';
@@ -617,8 +618,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                                           primary: Text.rich(
                                             key: _textKeys.putIfAbsent(v.verse, GlobalKey.new),
                                             TextSpan(
-                                              style: scriptureStyle(context)
-                                                  .copyWith(fontSize: 18, height: 1.6),
+                                              style: scriptureStyle(context).copyWith(
+                                                fontSize: 18,
+                                                height: 1.6 * lineSpacingOf(context),
+                                              ),
                                               children: [
                                                 TextSpan(
                                                   text: '${v.verse} ',
@@ -978,8 +981,7 @@ class _ParallelRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final secondary = Text(
       text,
-      style: scriptureStyle(context)
-          .copyWith(fontSize: 16, height: 1.5, color: scheme.onSurfaceVariant),
+      style: scriptureStyle(context).copyWith(color: scheme.onSurfaceVariant),
       semanticsLabel: '$otherLabel: $text',
     );
     return LayoutBuilder(
