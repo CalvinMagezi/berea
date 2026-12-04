@@ -233,6 +233,10 @@ var _topics = const <TopicMatch>[];
     final kinds = [for (final k in _Kind.values.skip(1)) if (_count(k) > 0) k];
     return Scaffold(
       appBar: AppBar(
+        // A phone has no sidebar, so Settings is here, as in the other places.
+        actions: [
+          if (MediaQuery.sizeOf(context).width < wideLayoutBreakpoint) SettingsButton(state: s),
+        ],
         title: TextField(
           autofocus: widget.active,
           controller: _field,

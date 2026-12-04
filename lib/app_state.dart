@@ -462,6 +462,7 @@ class AppState extends ChangeNotifier {
 
   static const _firstStepsKey = 'firstStepsOn';
   static const _wordTriedKey = 'firstStepsWordTried';
+  static const _wordPressKey = 'wordPressLearned';
 
   /// Whether the first steps card shows above the chapter: on for a new install until the reader
   /// hides it, and back on from Settings.
@@ -469,6 +470,16 @@ class AppState extends ChangeNotifier {
 
   /// Whether the reader has opened a verse's original words from the first steps card.
   bool get wordStudyTried => prefs.getBool(_wordTriedKey) ?? false;
+
+  /// Whether the reader has pressed and held a word in a verse, which opens its study. Until then
+  /// the selection card says how.
+  bool get wordPressLearned => prefs.getBool(_wordPressKey) ?? false;
+
+  Future<void> markWordPressLearned() async {
+    if (wordPressLearned) return;
+    await prefs.setBool(_wordPressKey, true);
+    notifyListeners();
+  }
 
   Future<void> setFirstSteps(bool on) async {
     await prefs.setBool(_firstStepsKey, on);

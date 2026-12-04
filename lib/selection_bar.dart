@@ -19,11 +19,15 @@ const _swipeDistance = 56.0;
 const _swipeVelocity = 600.0;
 const _swipeReturn = Duration(milliseconds: 180);
 
-enum _More { thisVerse, words, commentary, studyPage, copy, share }
+/// What the phone card says until the reader has pressed and held a word.
+const wordPressHint = 'Press and hold any word to see its Hebrew or Greek.';
 
-/// What a selection of verses can do: Highlight, Note, Pray and More on a phone card; on a
-/// wide screen a toolbar with Words and Commentary out of More. On a phone, swiping the card, or
-/// anywhere on the reader while verses are selected, right opens Commentary and left opens Words.
+enum _More { thisVerse, studyPage, copy, share }
+
+/// What a selection of verses can do: Highlight, Note, Pray and More, with Words and Commentary
+/// beside them, in a toolbar on a wide screen and in a row of their own on a phone card. On a
+/// phone, swiping the card, or anywhere on the reader while verses are selected, right opens
+/// Commentary and left opens Words.
 class SelectionBar extends StatelessWidget {
   final String label;
 
@@ -46,6 +50,10 @@ class SelectionBar extends StatelessWidget {
   /// The heading of the section selected whole, which can become a study notebook in one tap.
   final String? section;
   final VoidCallback? onStudySection;
+
+  /// Whether the phone card says that pressing and holding a word opens its study: until the
+  /// reader has done it once.
+  final bool teachWordPress;
   const SelectionBar({
     super.key,
     required this.label,
@@ -63,6 +71,7 @@ class SelectionBar extends StatelessWidget {
     required this.onClear,
     this.section,
     this.onStudySection,
+    this.teachWordPress = false,
   });
 
   @override
@@ -131,6 +140,36 @@ class SelectionBar extends StatelessWidget {
                       ],
                     ),
                     Row(children: [for (final a in actions) Expanded(child: a)]),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _StudyButton(
+                              label: 'Words',
+                              icon: Icons.translate,
+                              onTap: onWords,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _StudyButton(
+                              label: 'Commentary',
+                              icon: Icons.library_books_outlined,
+                              onTap: onCommentary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (teachWordPress)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                        child: Text(
+                          wordPressHint,
+                          style: TextStyle(fontSize: _labelSize, color: scheme.onSurfaceVariant),
+                        ),
+                      ),
                     if (section != null && study != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
@@ -160,18 +199,12 @@ class SelectionBar extends StatelessWidget {
       tooltip: 'More',
       onSelected: (m) => switch (m) {
         _More.thisVerse => onThisVerse(),
-        _More.words => onWords(),
-        _More.commentary => onCommentary(),
         _More.studyPage => onStudyPage(),
         _More.copy => onCopy(),
         _More.share => onShare(context),
       },
       itemBuilder: (_) => [
         const PopupMenuItem(value: _More.thisVerse, child: Text('This verse')),
-        if (!wide) ...[
-          const PopupMenuItem(value: _More.words, child: Text('Words')),
-          const PopupMenuItem(value: _More.commentary, child: Text('Commentary')),
-        ],
         const PopupMenuItem(value: _More.studyPage, child: Text('Study page')),
         const PopupMenuItem(value: _More.copy, child: Text('Copy')),
         const PopupMenuItem(value: _More.share, child: Text('Share')),
@@ -181,6 +214,23 @@ class SelectionBar extends StatelessWidget {
         icon: Icon(Icons.more_vert, color: Theme.of(context).colorScheme.onSurface),
       ),
     ),
+  );
+}
+
+/// Words or Commentary on the phone card: wide, labelled and 48 px high, so the two ways into
+/// study are not hidden behind More.
+class _StudyButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  const _StudyButton({required this.label, required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => FilledButton.tonalIcon(
+    style: FilledButton.styleFrom(minimumSize: const Size(0, _actionMin)),
+    onPressed: onTap,
+    icon: Icon(icon, size: _iconSize),
+    label: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
   );
 }
 

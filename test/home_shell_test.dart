@@ -198,6 +198,33 @@ void main() {
     }
   });
 
+  testWidgets('on a phone the Bible and Search bars have Settings, as the other places do', (
+    tester,
+  ) async {
+    await pumpShell(tester, _phone);
+    Finder settingsIn(Type place) =>
+        find.descendant(of: find.byType(place), matching: find.byTooltip('Settings'));
+    expect(settingsIn(ReaderScreen), findsOneWidget);
+    await tester.tap(find.text('Search').first);
+    await tester.pumpAndSettle();
+    expect(settingsIn(SearchScreen), findsOneWidget);
+    await tester.tap(settingsIn(SearchScreen));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel'), findsOneWidget, reason: 'Settings opened');
+  });
+
+  testWidgets('with a sidebar the Bible and Search bars leave Settings to it', (tester) async {
+    await pumpShell(tester, _mac);
+    expect(
+      find.descendant(of: find.byType(ReaderScreen), matching: find.byTooltip('Settings')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: find.byType(SearchScreen), matching: find.byTooltip('Settings')),
+      findsNothing,
+    );
+  });
+
   testWidgets('the sidebar reads its caption as a word, with a row sized for the pointer', (
     tester,
   ) async {
