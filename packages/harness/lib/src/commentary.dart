@@ -393,6 +393,12 @@ class CommentaryLibrary {
     [book, chapter, last, first],
   );
 
+  /// Every comment of [module] across the installed packs, in Bible order.
+  List<CommentaryEntry> entriesOf(String module) => _query(
+    'WHERE module = ? AND verse_start > 0 ORDER BY book, chapter, verse_start, id',
+    [module],
+  );
+
   /// The book introduction and the chapter introduction, when the commentaries have them.
   List<CommentaryEntry> introductions(int book, int chapter) => _query(
     'WHERE book = ? AND ((chapter = 0 AND verse_start = 0) OR (chapter = ? AND verse_start = 0)) '

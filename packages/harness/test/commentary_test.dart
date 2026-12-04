@@ -421,6 +421,9 @@ void main() {
         ['John introduction', 'Chapter outline'],
       );
       expect([for (final m in lib.modules()) m.id], ['MHCC', 'JFB', 'TSK', 'MHC']);
+      // A work's comments in Bible order, with no introduction among them.
+      expect([for (final e in lib.entriesOf('MHCC')) e.text], ['Verses 14-18']);
+      expect(lib.entriesOf('Catena'), isEmpty);
       lib.close('mhc');
       expect(lib.installed, ['core']);
       lib.closeAll();

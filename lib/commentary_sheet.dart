@@ -1,7 +1,11 @@
+import 'dart:math' show min;
+
 import 'package:berea_harness/berea_harness.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'catena_writers_sheet.dart';
 import 'keep_sheet.dart';
 import 'theme.dart';
 
@@ -12,12 +16,17 @@ const _sheetHeight = 0.85;
 
 /// What the installed public domain commentaries say on [ref], each under its title, author
 /// and licence. Book and chapter introductions are folded away at the end, open when
-/// [openIntroductions] says the reader came for one.
+/// [openIntroductions] says the reader came for one. [onlyModule] shows one work alone, and
+/// [voice] opens the Catena Aurea on one of the writers it quotes.
+///
+/// A Scripture reference a comment prints opens the Bible at that verse.
 Future<void> showCommentary(
   BuildContext context,
   AppState s,
   Ref ref, {
   bool openIntroductions = false,
+  String? onlyModule,
+  String? voice,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -30,11 +39,78 @@ Future<void> showCommentary(
         library: s.commentary.library,
         passage: ref,
         openIntroductions: openIntroductions,
+        onlyModule: onlyModule,
+        voice: voice,
         onKeep: (title, body, verse) =>
             showKeepSheet(ctx, s, title: title, body: body, verse: verse),
+        onOpenPassage: (r) => openPassageInBible(ctx, s, r),
+        verseExists: s.verseExists,
+        onWriters: (id) => showCatenaWriters(
+          ctx,
+          s,
+          voiceId: id,
+          onOpenPassage: (r) => openPassageInBible(ctx, s, r),
+          onReadCatena: (r, voice) =>
+              showCommentary(ctx, s, r, onlyModule: catenaModuleId, voice: voice),
+        ),
       ),
     ),
   );
+}
+
+/// Closes every sheet and page above the Bible and shows [ref] there, so a reference in a comment
+/// takes the reader to the verse itself.
+void openPassageInBible(BuildContext context, AppState s, Ref ref) {
+  Navigator.of(context).popUntil((route) => route.isFirst);
+  s.openInReader(ref);
+}
+
+/// Opens the Bible at a passage a comment names.
+typedef OpenPassage = void Function(Ref ref);
+
+/// What the sheet's texts need to make a printed reference a link, kept above them so a comment
+/// opened on its own page links the same way.
+class _Links extends InheritedWidget {
+  final OpenPassage? open;
+
+  /// Whether a passage is in the Bible; a reference that is not stays plain text.
+  final bool Function(Ref)? exists;
+
+  /// Opens the list of where a writer of the Catena is quoted: all writers when the id is null.
+  final void Function(String? voiceId)? writers;
+  const _Links({
+    required this.open,
+    required this.exists,
+    required this.writers,
+    required super.child,
+  });
+
+  static _Links? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Links>();
+
+  @override
+  bool updateShouldNotify(_Links old) =>
+      open != old.open || exists != old.exists || writers != old.writers;
+}
+
+/// Where a comment sits, so a list of references without books can be read in its own book.
+class _Source {
+  final String module;
+  final Book book;
+  final int chapter;
+  const _Source(this.module, this.book, this.chapter);
+
+  factory _Source.of(CommentaryEntry e) => _Source(e.module, bookById(e.book), e.chapter);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Source &&
+      other.module == module &&
+      other.book.id == book.id &&
+      other.chapter == chapter;
+
+  @override
+  int get hashCode => Object.hash(module, book.id, chapter);
 }
 
 /// Files a comment, titled and attributed, in a notebook.
@@ -49,79 +125,113 @@ class CommentaryPanel extends StatelessWidget {
 
   /// Shows the introductions open, for a reader who came to one.
   final bool openIntroductions;
+
+  /// Shows this work alone, with no introductions.
+  final String? onlyModule;
+
+  /// Opens the Catena Aurea on this writer: the id [CatenaVoice.id] gives.
+  final String? voice;
+
+  /// Null leaves every reference a comment prints as plain text.
+  final OpenPassage? onOpenPassage;
+
+  /// Whether a passage is in the Bible. A reference that is not stays plain text.
+  final bool Function(Ref)? verseExists;
+
+  /// Null hides the way into the list of where each Catena writer is quoted.
+  final void Function(String? voiceId)? onWriters;
   const CommentaryPanel({
     super.key,
     required this.library,
     required this.passage,
     this.onKeep,
     this.openIntroductions = false,
+    this.onlyModule,
+    this.voice,
+    this.onOpenPassage,
+    this.verseExists,
+    this.onWriters,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final first = passage.verseStart ?? 1;
-    final entries = library.forRange(
-      passage.book.id,
-      passage.chapter,
-      first,
-      passage.verseEnd ?? first,
-    );
-    final intros = library.introductions(passage.book.id, passage.chapter);
+    final only = onlyModule;
+    final entries = [
+      for (final e in library.forRange(
+        passage.book.id,
+        passage.chapter,
+        first,
+        passage.verseEnd ?? first,
+      ))
+        if (only == null || e.module == only) e,
+    ];
+    final intros = only == null ? library.introductions(passage.book.id, passage.chapter) : [];
     final modules = {for (final m in library.modules()) m.id: m};
     final byModule = <String, List<CommentaryEntry>>{};
     for (final e in entries) {
       byModule.putIfAbsent(e.module, () => []).add(e);
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            passage.label,
-            style: TextStyle(fontFamilyFallback: scriptureFontFallback, fontSize: 22),
-          ),
-          Text(
-            'Commentary, public domain, on this device',
-            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: ListView(
-              children: [
-                if (library.isEmpty)
-                  _Muted(
-                    'No commentaries are installed. They are optional: open Settings and '
-                    'download them under Commentaries.',
-                  )
-                else if (entries.isEmpty)
-                  _Muted('The installed commentaries have nothing on this passage.'),
-                for (final e in byModule.entries)
-                  _ModuleComments(
-                    module: modules[e.key],
-                    moduleId: e.key,
-                    entries: e.value,
-                    verse: passage.verseStart,
-                    onKeep: onKeep,
-                  ),
-                if (intros.isNotEmpty)
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    initiallyExpanded: openIntroductions,
-                    title: const Text('Introductions'),
-                    children: [
-                      for (final e in intros) ...[
-                        _Label(_introLabel(modules[e.module], e)),
-                        _CommentText(text: e.text, title: _introLabel(modules[e.module], e)),
-                        const SizedBox(height: 12),
-                      ],
-                    ],
-                  ),
-              ],
+    return _Links(
+      open: onOpenPassage,
+      exists: verseExists,
+      writers: onWriters,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              passage.label,
+              style: TextStyle(fontFamilyFallback: scriptureFontFallback, fontSize: 22),
             ),
-          ),
-        ],
+            Text(
+              'Commentary, public domain, on this device',
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: ListView(
+                children: [
+                  if (library.isEmpty)
+                    _Muted(
+                      'No commentaries are installed. They are optional: open Settings and '
+                      'download them under Commentaries.',
+                    )
+                  else if (entries.isEmpty)
+                    _Muted('The installed commentaries have nothing on this passage.'),
+                  for (final e in byModule.entries)
+                    _ModuleComments(
+                      module: modules[e.key],
+                      moduleId: e.key,
+                      entries: e.value,
+                      verse: passage.verseStart,
+                      voice: voice,
+                      onKeep: onKeep,
+                    ),
+                  if (intros.isNotEmpty)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      initiallyExpanded: openIntroductions,
+                      title: const Text('Introductions'),
+                      children: [
+                        for (final e in intros) ...[
+                          _Label(_introLabel(modules[e.module], e)),
+                          _CommentText(
+                            text: e.text,
+                            title: _introLabel(modules[e.module], e),
+                            source: _Source.of(e),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -139,12 +249,16 @@ class _ModuleComments extends StatelessWidget {
 
   /// The first verse the reader asked about; null when the passage is a whole chapter.
   final int? verse;
+
+  /// The Catena writer to open on, when this is the Catena.
+  final String? voice;
   final KeepComment? onKeep;
   const _ModuleComments({
     required this.module,
     required this.moduleId,
     required this.entries,
     this.verse,
+    this.voice,
     this.onKeep,
   });
 
@@ -152,6 +266,7 @@ class _ModuleComments extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final m = module;
+    final linked = _Links.maybeOf(context)?.open != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Column(
@@ -163,9 +278,15 @@ class _ModuleComments extends StatelessWidget {
               '${m.author} · ${m.licence}',
               style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
             ),
+          if (linked && moduleId == treasuryModuleId)
+            Text(
+              'A reference opens in the Bible. A chapter and verse with no book name is read in the '
+              'book before it in its list, as the Treasury prints them.',
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+            ),
           const SizedBox(height: 6),
           if (moduleId == catenaModuleId)
-            _CatenaEntries(module: m, entries: entries, onKeep: onKeep)
+            _CatenaEntries(module: m, entries: entries, voice: voice, onKeep: onKeep)
           else
             for (final e in entries)
               _EntryComment(
@@ -181,9 +302,6 @@ class _ModuleComments extends StatelessWidget {
     );
   }
 }
-
-/// The module id of Aquinas's Catena Aurea, whose comments are split by the writer quoted.
-const catenaModuleId = 'Catena';
 
 Ref _range(CommentaryEntry e) => Ref(bookById(e.book), e.chapter, e.verseStart, e.verseEnd);
 
@@ -249,10 +367,11 @@ class _EntryCommentState extends State<_EntryComment> {
           if (position != null)
             Text(position.label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           if (position == null)
-            _CommentText(text: e.text, title: widget.title)
+            _CommentText(text: e.text, title: widget.title, source: _Source.of(e))
           else
             _AnchoredText(
               text: e.text,
+              source: _Source.of(e),
               position: position,
               title: widget.title,
               showEarlier: _earlier,
@@ -275,12 +394,14 @@ class _EntryCommentState extends State<_EntryComment> {
 /// paragraphs before it open on a tap; the ones after it run to the preview length, then "Read all".
 class _AnchoredText extends StatelessWidget {
   final String text;
+  final _Source source;
   final VersePosition position;
   final String title;
   final bool showEarlier;
   final VoidCallback onToggleEarlier;
   const _AnchoredText({
     required this.text,
+    required this.source,
     required this.position,
     required this.title,
     required this.showEarlier,
@@ -303,10 +424,7 @@ class _AnchoredText extends StatelessWidget {
       }
       final fits = p.length <= budget;
       budget -= p.length;
-      final body = SelectableText(
-        fits ? p : '${p.substring(0, p.length + budget).trimRight()}…',
-        style: readingStyle(context),
-      );
+      final body = _LinkedText(p, source: source, limit: fits ? null : p.length + budget);
       shown.add(
         i == from
             ? _MarkedParagraph(color: scheme.primary, child: body)
@@ -335,7 +453,7 @@ class _AnchoredText extends StatelessWidget {
           for (final p in paragraphs.take(from))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: SelectableText(p, style: readingStyle(context)),
+              child: _LinkedText(p, source: source),
             ),
         ...shown,
         if (cut)
@@ -345,6 +463,7 @@ class _AnchoredText extends StatelessWidget {
               context,
               title,
               text,
+              source,
               startAt: from,
               positionLabel: position.label,
             ),
@@ -376,15 +495,18 @@ class _MarkedParagraph extends StatelessWidget {
 class _CatenaEntries extends StatefulWidget {
   final CommentaryModule? module;
   final List<CommentaryEntry> entries;
+
+  /// The writer whose passages show alone at first.
+  final String? voice;
   final KeepComment? onKeep;
-  const _CatenaEntries({required this.module, required this.entries, this.onKeep});
+  const _CatenaEntries({required this.module, required this.entries, this.voice, this.onKeep});
 
   @override
   State<_CatenaEntries> createState() => _CatenaEntriesState();
 }
 
 class _CatenaEntriesState extends State<_CatenaEntries> {
-  String? _only;
+  late String? _only = widget.voice;
 
   @override
   Widget build(BuildContext context) {
@@ -392,6 +514,8 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
     final split = [for (final e in widget.entries) (e, splitCatena(e.text))];
     final voices = catenaVoices([for (final s in split) ...s.$2]);
     final only = voices.any((v) => v.$1.id == _only) ? _only : null;
+    final writers = _Links.maybeOf(context)?.writers;
+    final chosen = only == null ? null : voices.firstWhere((v) => v.$1.id == only).$1;
     var dated = false;
     final blocks = <Widget>[];
     for (final (e, parts) in split) {
@@ -430,6 +554,28 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
               ],
             ),
           ),
+        if (writers != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Wrap(
+              spacing: 12,
+              children: [
+                if (chosen != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    icon: const Icon(Icons.format_list_bulleted, size: 18),
+                    label: Text('Every passage of ${chosen.name}'),
+                    onPressed: () => writers(chosen.id),
+                  ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  icon: const Icon(Icons.groups_outlined, size: 18),
+                  label: const Text('Where each writer is quoted'),
+                  onPressed: () => writers(null),
+                ),
+              ],
+            ),
+          ),
         ...blocks,
         if (dated)
           Text(
@@ -450,8 +596,9 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
       case CatenaKind.lead:
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: SelectableText(
+          child: _LinkedText(
             part.text,
+            source: _Source.of(e),
             style: readingStyle(context).copyWith(
               fontStyle: FontStyle.italic,
               color: scheme.onSurfaceVariant,
@@ -461,8 +608,9 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
       case CatenaKind.link:
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: SelectableText(
+          child: _LinkedText(
             '${part.label}: ${part.text}',
+            source: _Source.of(e),
             style: readingStyle(context).copyWith(color: scheme.onSurfaceVariant),
           ),
         );
@@ -487,7 +635,11 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
               ),
               if (part.label != null && part.label != name) Text(part.label!, style: muted),
               const SizedBox(height: 4),
-              _CommentText(text: part.text, title: '${m?.title ?? catenaModuleId}, $name, $range'),
+              _CommentText(
+                text: part.text,
+                title: '${m?.title ?? catenaModuleId}, $name, $range',
+                source: _Source.of(e),
+              ),
               if (keep != null)
                 _keepButton(
                   keep,
@@ -523,26 +675,132 @@ class _Muted extends StatelessWidget {
       Text(text, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant));
 }
 
+/// How far past a cut a preview reads for references.
+const _readPastCut = 80;
+
 /// A comment, cut to a preview when long; the whole text opens on its own page.
 class _CommentText extends StatelessWidget {
   final String text;
   final String title;
-  const _CommentText({required this.text, required this.title});
+  final _Source source;
+  const _CommentText({required this.text, required this.title, required this.source});
 
   @override
   Widget build(BuildContext context) {
-    if (text.length <= commentaryPreviewChars) return SelectableText(text, style: readingStyle(context));
+    if (text.length <= commentaryPreviewChars) return _LinkedText(text, source: source);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${text.substring(0, commentaryPreviewChars).trimRight()}…', style: readingStyle(context)),
+        _LinkedText(text, source: source, limit: commentaryPreviewChars, selectable: false),
         TextButton(
           style: TextButton.styleFrom(padding: EdgeInsets.zero),
-          onPressed: () => _openFullComment(context, title, text),
+          onPressed: () => _openFullComment(context, title, text, source),
           child: const Text('Read all'),
         ),
       ],
     );
+  }
+}
+
+/// A comment's text with each Scripture reference it prints made a link to the verse.
+///
+/// The text is shown as written: a reference is underlined where it stands, never replaced, and
+/// the passage it opens is the label a screen reader speaks. With a [limit] the text is cut there
+/// with an ellipsis, and a reference the cut runs through is left plain, because half of one names
+/// a different verse.
+class _LinkedText extends StatefulWidget {
+  final String text;
+  final _Source source;
+  final int? limit;
+  final bool selectable;
+  final TextStyle? style;
+  const _LinkedText(
+    this.text, {
+    required this.source,
+    this.limit,
+    this.selectable = true,
+    this.style,
+  });
+
+  @override
+  State<_LinkedText> createState() => _LinkedTextState();
+}
+
+class _LinkedTextState extends State<_LinkedText> {
+  final _recognizers = <TapGestureRecognizer>[];
+
+  void _release() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _release();
+    final scope = _Links.maybeOf(context);
+    final style = widget.style ?? readingStyle(context);
+    final open = scope?.open;
+    final limit = widget.limit;
+    final cut = limit != null && widget.text.length > limit;
+    final shown = cut ? widget.text.substring(0, limit).trimRight() : widget.text;
+    final links = open == null
+        ? const <ScriptureLink>[]
+        : [
+            // A cut comment reads a little past the cut, so a reference the cut runs through is
+            // seen whole, and left plain, instead of being read as a shorter one.
+            for (final l in commentaryLinks(
+              cut
+                  ? widget.text.substring(0, min(widget.text.length, limit + _readPastCut))
+                  : widget.text,
+              module: widget.source.module,
+              book: widget.source.book,
+              chapter: widget.source.chapter,
+              exists: scope!.exists,
+            ))
+              if (l.end <= shown.length) l,
+          ];
+    if (links.isEmpty) {
+      final text = cut ? '$shown…' : shown;
+      return widget.selectable
+          ? SelectableText(text, style: style)
+          : Text(text, style: style);
+    }
+    final color = Theme.of(context).colorScheme.primary;
+    final spans = <InlineSpan>[];
+    var at = 0;
+    for (final l in links) {
+      if (l.start > at) spans.add(TextSpan(text: shown.substring(at, l.start)));
+      final recognizer = TapGestureRecognizer()..onTap = () => open!(l.ref);
+      _recognizers.add(recognizer);
+      spans.add(
+        TextSpan(
+          text: shown.substring(l.start, l.end),
+          semanticsLabel: 'Open ${l.ref.label} in the Bible',
+          recognizer: recognizer,
+          mouseCursor: SystemMouseCursors.click,
+          style: TextStyle(
+            color: color,
+            decoration: TextDecoration.underline,
+            decorationColor: color,
+          ),
+        ),
+      );
+      at = l.end;
+    }
+    if (at < shown.length) spans.add(TextSpan(text: shown.substring(at)));
+    if (cut) spans.add(const TextSpan(text: '…'));
+    final root = TextSpan(children: spans);
+    return widget.selectable
+        ? SelectableText.rich(root, style: style)
+        : Text.rich(root, style: style);
   }
 }
 
@@ -551,15 +809,28 @@ class _CommentText extends StatelessWidget {
 Future<void> _openFullComment(
   BuildContext context,
   String title,
-  String text, {
+  String text,
+  _Source source, {
   int? startAt,
   String? positionLabel,
 }) {
+  // The page is a route of its own, below the sheet's inherited widgets, so it carries them.
+  final links = _Links.maybeOf(context);
   return Navigator.push(
     context,
     MaterialPageRoute<void>(
-      builder: (_) =>
-          _FullComment(title: title, text: text, startAt: startAt, positionLabel: positionLabel),
+      builder: (_) => _Links(
+        open: links?.open,
+        exists: links?.exists,
+        writers: links?.writers,
+        child: _FullComment(
+          title: title,
+          text: text,
+          source: source,
+          startAt: startAt,
+          positionLabel: positionLabel,
+        ),
+      ),
     ),
   );
 }
@@ -567,11 +838,18 @@ Future<void> _openFullComment(
 class _FullComment extends StatelessWidget {
   final String title;
   final String text;
+  final _Source source;
   final int? startAt;
 
   /// Where [startAt] sits in the comment, stated beside the bar.
   final String? positionLabel;
-  const _FullComment({required this.title, required this.text, this.startAt, this.positionLabel});
+  const _FullComment({
+    required this.title,
+    required this.text,
+    required this.source,
+    this.startAt,
+    this.positionLabel,
+  });
 
   static const _start = ValueKey('comment-start');
 
@@ -583,7 +861,7 @@ class _FullComment extends StatelessWidget {
     final color = Theme.of(context).colorScheme.primary;
     Widget paragraph(int i) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: SelectableText(paragraphs[i], style: readingStyle(context)),
+      child: _LinkedText(paragraphs[i], source: source),
     );
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -625,7 +903,7 @@ class _FullComment extends StatelessWidget {
                                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                            SelectableText(paragraphs[index], style: readingStyle(context)),
+                            _LinkedText(paragraphs[index], source: source),
                           ],
                         ),
                       ),
