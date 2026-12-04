@@ -7,10 +7,12 @@ import 'package:berea_harness/berea_harness.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_update.dart';
+import 'appearance.dart';
 import 'daily_practices.dart';
 import 'daily_reminder.dart';
 import 'device.dart';
@@ -32,25 +34,41 @@ class Settings {
 
   /// The BSB publisher's marks on the text; both are on until the reader switches them off.
   final bool redLetters, suppliedWords;
+
+  /// How the app looks: the theme, and the size of its text on top of the device's own setting.
+  final ThemeMode themeMode;
+  final double textScale;
   const Settings({
     this.translation = defaultTranslation,
     this.redLetters = true,
     this.suppliedWords = true,
+    this.themeMode = ThemeMode.system,
+    this.textScale = defaultTextScale,
   });
 
-  Settings copyWith({String? translation, bool? redLetters, bool? suppliedWords}) => Settings(
+  Settings copyWith({
+    String? translation,
+    bool? redLetters,
+    bool? suppliedWords,
+    ThemeMode? themeMode,
+    double? textScale,
+  }) => Settings(
     translation: translation ?? this.translation,
     redLetters: redLetters ?? this.redLetters,
     suppliedWords: suppliedWords ?? this.suppliedWords,
+    themeMode: themeMode ?? this.themeMode,
+    textScale: textScale ?? this.textScale,
   );
 
   static Settings load(SharedPreferences p) => Settings(
     translation: p.getString('translation') ?? defaultTranslation,
     redLetters: p.getBool('redLetters') ?? true,
     suppliedWords: p.getBool('suppliedWords') ?? true,
+    themeMode: themeModeFromName(p.getString('themeMode')),
+    textScale: nearestTextScale(p.getDouble('textScale')),
   );
 
-  /// Older builds kept the model's settings and a Hugging Face token here; nothing reads them now.
+/// Older builds kept the model's settings and a Hugging Face token here; nothing reads them now.
   static Future<void> dropLegacyKeys(SharedPreferences p) async {
     for (final key in const ['hfToken', 'engine', 'ollamaUrl', 'model', 'deviceModelId', 'tier', 'briefFirst']) {
       await p.remove(key);
@@ -61,6 +79,8 @@ class Settings {
     await p.setString('translation', translation);
     await p.setBool('redLetters', redLetters);
     await p.setBool('suppliedWords', suppliedWords);
+    await p.setString('themeMode', themeMode.name);
+    await p.setDouble('textScale', textScale);
   }
 }
 

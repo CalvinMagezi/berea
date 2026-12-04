@@ -112,6 +112,10 @@ and your own words, and nothing in it writes text for you.
   so the search, reference and reader tests run there; two guards fail the build if a model package,
   the microphone permission or a runtime name returns, or if an interface string gains a word such as
   "means" or "should".
+- **Text size and theme.** Settings, Appearance, has a Device, Light or Dark theme and a text
+  size from 100% to 175%, with a verse to judge it by. Both apply as you pick them, stay after you
+  close Berea, and sit on top of the device's own text size rather than replacing it. Nothing
+  changes until you choose.
 
 ## 0.8.0
 

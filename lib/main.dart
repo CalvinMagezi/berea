@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'app_state.dart';
+import 'appearance.dart';
 import 'home_shell.dart';
 import 'licences.dart';
 import 'setup_screen.dart';
@@ -26,9 +29,28 @@ class BereaApp extends StatefulWidget {
 class _BereaAppState extends State<BereaApp> {
   final _launch = Stopwatch()..start();
   var _settingUp = false;
-  late final Future<AppState> _state = AppState.bootstrap(
-    onFirstSetup: () => setState(() => _settingUp = true),
-  );
+
+  /// The reader's theme and text size. Read before the Bible opens, so a reader who chose the
+  /// dark theme never sees a light flash while the Bible is set up.
+  var _look = const Settings();
+  late final Future<AppState> _state = _open();
+
+  Future<AppState> _open() async {
+    final prefs = await SharedPreferences.getInstance();
+    _showLook(Settings.load(prefs));
+    final state = await AppState.bootstrap(
+      prefs: prefs,
+      onFirstSetup: () => setState(() => _settingUp = true),
+    );
+    state.addListener(() => _showLook(state.settings));
+    return state;
+  }
+
+  void _showLook(Settings settings) {
+    final changed = settings.themeMode != _look.themeMode || settings.textScale != _look.textScale;
+    if (!changed || !mounted) return;
+    setState(() => _look = settings);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +59,8 @@ class _BereaAppState extends State<BereaApp> {
       debugShowCheckedModeBanner: false,
       theme: bereaTheme(Brightness.light),
       darkTheme: bereaTheme(Brightness.dark),
+      themeMode: _look.themeMode,
+      builder: (context, child) => withAppTextScale(context, _look.textScale, child!),
       home: FutureBuilder<AppState>(
         future: _state,
         builder: (context, snap) {

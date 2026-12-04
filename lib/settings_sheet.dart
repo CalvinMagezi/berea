@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'appearance.dart';
 import 'backup.dart';
 import 'commentary_settings.dart';
 import 'practice_reminder_settings.dart';
@@ -68,6 +69,15 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   }
 
   void _refresh() => setState(() {});
+
+  /// Theme and text size apply as they are picked, so the reader sees the result at once; the
+  /// rest of Settings waits for Save.
+  void _appearance({ThemeMode? themeMode, double? textScale}) {
+    setState(() => draft = draft.copyWith(themeMode: themeMode, textScale: textScale));
+    widget.state.updateSettings(
+      widget.state.settings.copyWith(themeMode: themeMode, textScale: textScale),
+    );
+  }
 
   /// Result of the last action, shown inside the dialog where it cannot be hidden.
   String? _message;
@@ -368,6 +378,13 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              AppearanceSection(
+                themeMode: draft.themeMode,
+                textScale: draft.textScale,
+                onThemeMode: (m) => _appearance(themeMode: m),
+                onTextScale: (s) => _appearance(textScale: s),
+              ),
+              const Divider(height: 24),
               DropdownButtonFormField<String>(
                 initialValue: draft.translation,
                 decoration: const InputDecoration(labelText: 'Translation'),
