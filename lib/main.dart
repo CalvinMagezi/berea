@@ -47,7 +47,10 @@ class _BereaAppState extends State<BereaApp> {
   }
 
   void _showLook(Settings settings) {
-    final changed = settings.themeMode != _look.themeMode || settings.textScale != _look.textScale;
+    final changed =
+        settings.themeMode != _look.themeMode ||
+        settings.textScale != _look.textScale ||
+        settings.lineSpacing != _look.lineSpacing;
     if (!changed || !mounted) return;
     setState(() => _look = settings);
   }
@@ -60,7 +63,10 @@ class _BereaAppState extends State<BereaApp> {
       theme: bereaTheme(Brightness.light),
       darkTheme: bereaTheme(Brightness.dark),
       themeMode: _look.themeMode,
-      builder: (context, child) => withAppTextScale(context, _look.textScale, child!),
+      builder: (context, child) => LineSpacingScope(
+        spacing: _look.lineSpacing,
+        child: withAppTextScale(context, _look.textScale, child!),
+      ),
       home: FutureBuilder<AppState>(
         future: _state,
         builder: (context, snap) {

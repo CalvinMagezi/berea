@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'appearance.dart';
+
 /// Design tokens. Light mode is parchment and ink with a lamp-gold accent (Psalm 119:105);
 /// dark mode is a lamp-lit study. Hex values live only in this file.
 abstract final class BereaColors {
@@ -68,9 +70,16 @@ ThemeData bereaTheme(Brightness brightness) {
   );
 }
 
+/// The line height of most reading text before the reader's line spacing is applied.
+const readingLineHeight = 1.5;
+
+/// [style] set to the reader's line spacing.
+TextStyle readingStyle(BuildContext context, [TextStyle style = const TextStyle()]) =>
+    style.copyWith(height: (style.height ?? readingLineHeight) * lineSpacingOf(context));
+
 TextStyle scriptureStyle(BuildContext context) => TextStyle(
   fontFamilyFallback: scriptureFontFallback,
   fontSize: 16,
-  height: 1.5,
+  height: readingLineHeight * lineSpacingOf(context),
   color: Theme.of(context).colorScheme.onSurface,
 );

@@ -72,12 +72,22 @@ class _SettingsDialogState extends State<_SettingsDialog> {
 
   void _refresh() => setState(() {});
 
-  /// Theme and text size apply as they are picked, so the reader sees the result at once; the
-  /// rest of Settings waits for Save.
-  void _appearance({ThemeMode? themeMode, double? textScale}) {
-    setState(() => draft = draft.copyWith(themeMode: themeMode, textScale: textScale));
+  /// Theme, text size and line spacing apply as they are picked, so the reader sees the result at
+  /// once; the rest of Settings waits for Save.
+  void _appearance({ThemeMode? themeMode, double? textScale, double? lineSpacing}) {
+    setState(
+      () => draft = draft.copyWith(
+        themeMode: themeMode,
+        textScale: textScale,
+        lineSpacing: lineSpacing,
+      ),
+    );
     widget.state.updateSettings(
-      widget.state.settings.copyWith(themeMode: themeMode, textScale: textScale),
+      widget.state.settings.copyWith(
+        themeMode: themeMode,
+        textScale: textScale,
+        lineSpacing: lineSpacing,
+      ),
     );
   }
 
@@ -420,8 +430,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               AppearanceSection(
                 themeMode: draft.themeMode,
                 textScale: draft.textScale,
+                lineSpacing: draft.lineSpacing,
                 onThemeMode: (m) => _appearance(themeMode: m),
                 onTextScale: (s) => _appearance(textScale: s),
+                onLineSpacing: (s) => _appearance(lineSpacing: s),
               ),
               const Divider(height: 24),
               DropdownButtonFormField<String>(
