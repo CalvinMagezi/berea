@@ -288,16 +288,20 @@ docs/plans/            the plan this release follows, and its handover
   `pubspec.yaml`: SPM debug builds embed an absolute host rpath, and when the checkout lives in a
   privacy-protected folder such as `~/Documents` the simulator's dyld hangs on it before `main`
   runs.
-- **Windows and Linux**: built in CI.
+- **Windows and Linux**: built in CI. The Release workflow also builds them (and the Mac app) after
+  the Android release is published, as `berea-VERSION-windows-x64.zip`, `berea-VERSION-linux-x64.tar.gz`
+  and `berea-VERSION-macos.zip`, so the update bar can offer them; see `docs/releasing.md`.
 - A small method channel keeps the data folder out of iCloud backups on iOS.
 
 ## Privacy
 
-Berea makes one network request on its own, and only on Android: when it opens, at most once a
-day, it asks github.com for the newest release so a bar can say a new version is out. The request
-carries no account, no identifier and nothing you wrote; Settings, Updates, turns it off. Nothing
-is downloaded until you tap Update, and Android installs it only if it is signed with the same key
-as the Berea it replaces. The optional lexicon and the commentary packs come from github.com, only
+Berea makes one network request on its own, and only on Android, Mac, Windows and Linux: when it
+opens, at most once a day, it asks github.com for the newest release so a bar can say a new version
+is out. The request carries no account, no identifier and nothing you wrote; Settings, Updates,
+turns it off. Nothing is downloaded until you tap the bar's button. Android installs the file only
+if it is signed with the same key as the Berea it replaces; on a Mac, Windows or Linux computer
+Berea checks the file against the SHA-256 GitHub published, saves it in your Downloads folder and
+shows it there, and installs nothing itself. The optional lexicon and the commentary packs come from github.com, only
 when you tap Download. There is no telemetry, no account, and no cloud copy of
 anything you write. Backups are files you choose where to keep. Deleting the app deletes the data.
 

@@ -56,7 +56,7 @@ void main() {
     test('finds the version, the file and its checksum', () {
       final r = parseLatestRelease(_release('v0.9.1'))!;
       expect(r.version.toString(), '0.9.1');
-      expect(r.apk.path, endsWith('/$updateAssetName'));
+      expect(r.file.path, endsWith('/$updateAssetName'));
       expect(r.sha256, _sha);
       expect(r.installable, isTrue);
     });
@@ -193,7 +193,7 @@ void main() {
 
     final release = ReleaseInfo(
       version: AppVersion.tryParse('0.9.1')!,
-      apk: Uri.parse('https://github.com/CalvinMagezi/berea/releases/download/v0.9.1/$updateAssetName'),
+      file: Uri.parse('https://github.com/CalvinMagezi/berea/releases/download/v0.9.1/$updateAssetName'),
       sha256: _sha,
       bytes: 100,
     );
@@ -269,7 +269,7 @@ void main() {
       final s = await ready(
         download:
             (url, part, {required sha256, required maxBytes, required timeout, onProgress, stop}) async {
-              expect(url, release.apk);
+              expect(url, release.file);
               expect(sha256, _sha);
               await writes(part);
             },
@@ -509,7 +509,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final release = ReleaseInfo(
         version: AppVersion.tryParse('0.9.1')!,
-        apk: Uri.parse('https://github.com/CalvinMagezi/berea/x.apk'),
+        file: Uri.parse('https://github.com/CalvinMagezi/berea/x.apk'),
         sha256: pin,
         bytes: body.length,
       );

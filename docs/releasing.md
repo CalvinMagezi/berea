@@ -18,6 +18,7 @@ What one run of the Release workflow does, in order:
 6. Publishes the draft as the latest release, then downloads `releases/latest/download/` the way
    the site does and checks the bytes. If any check fails the release stays a draft or is never
    made, and phones are never pointed at it.
+7. Builds the Mac, Windows and Linux apps and adds them to the published release (see below).
 
 ## One-time setup: the signing key
 
@@ -73,12 +74,45 @@ shasum -a 256 -c berea-android-arm64.apk.sha256        # macOS; sha256sum -c on 
 The in-app update does this itself with the hash GitHub shows for the file, and installs nothing
 that does not match.
 
-## The Mac download
+## The Mac, Windows and Linux apps
 
-CI builds Android only. The site's Mac link is `releases/latest/download/berea-macos.zip`, so the
-workflow copies the previous release's `berea-macos.zip` onto the new one and says so in the notes.
-To ship a new Mac build, run `tool/release.sh` on a Mac and upload the zip over the old one:
-`gh release upload v0.9.1 build/berea-macos.zip --clobber`.
+After the Android release is published, the workflow's `desktop` job builds the three computer apps
+on GitHub's own runners, one each, and adds them to that release:
+
+| System | File | The app offers it to |
+|---|---|---|
+| Mac | `berea-VERSION-macos.zip` (also copied over `berea-macos.zip`, which the site's Mac link uses) | Berea on a Mac |
+| Windows | `berea-VERSION-windows-x64.zip` | Berea on Windows |
+| Linux | `berea-VERSION-linux-x64.tar.gz` | Berea on Linux |
+
+Each is checked after upload: GitHub must list a SHA-256 for it that equals the hash of the file
+that was built. The in-app update downloads only a file with such a checksum, so a file that fails
+this check is never installed from inside Berea. The `desktop` job runs after Android is published
+and cannot hold it back; a red `desktop` job means that system is not offered this version, and
+Android is unaffected.
+
+How the in-app update behaves on a computer: it finds the newest release, looks for the file named
+with that exact version (the Mac zip carried forward from an older release has no version in its
+name, so it is never offered as an update), downloads it with resume and retries, checks the
+SHA-256, saves it in Downloads and shows it in the Finder, File Explorer or file manager. It never
+installs or runs anything. If there is no file for the system, or the download fails, the bar or the
+Check now button says so and offers the release page.
+
+What is and is not signed:
+
+- **Mac**: signed ad hoc, not with a Developer ID and not notarized. A browser download needs
+  System Settings, Privacy & Security, Open Anyway the first time. The same is likely for a file
+  Berea saves itself, because macOS marks files a sandboxed app writes; this has not been tried
+  on a Mac yet. Notarizing needs an Apple Developer ID and `notarytool`; add them as secrets
+  and a step before the zip is made, then Berea could replace itself in place.
+- **Windows**: unsigned. A browser download shows SmartScreen; a file Berea saves itself should not, since only browsers
+  mark files, but this has not been tried on Windows yet.
+- **Linux**: a plain tarball. It needs GTK 3 and SQLite from the distribution.
+
+To ship a Mac build by hand instead (for example when the `desktop` job is red), run
+`tool/release.sh` on a Mac and upload both zips: `gh release upload v0.9.1
+build/berea-0.9.1-macos.zip build/berea-macos.zip --clobber`. The versioned name is the one the
+app looks for.
 
 ## The first time on a phone
 

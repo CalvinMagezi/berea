@@ -2,6 +2,20 @@
 
 ## 0.9.1
 
+- **The Mac, Windows and Linux apps now tell you about a new version.** When Berea opens, at most
+  once a day, it asks GitHub for the newest release, the same as on Android. If there is a build for
+  your system, a bar says so with its size; Download fetches it with the same resumable, retrying
+  download, checks it against the SHA-256 GitHub published, saves it in your Downloads folder and
+  shows it there, with the one step left in words: on a Mac, quit Berea, open the zip and drag
+  Berea into Applications; on Windows, unzip it and open berea.exe; on Linux, unpack it and run
+  berea. Nothing is installed or run for you, so no password is asked and nothing changes until you
+  open the file. The Mac app is still not notarized, so macOS may ask for Open Anyway the first
+  time. Your notes and settings are kept. If a download cannot be made, the bar has a Release page button. The Mac app asks
+  macOS for access to your Downloads folder, nothing else. A release with no build for your system
+  is not offered, so Check now says "Berea 0.9.1 is out, but it has no Mac download yet" instead of
+  offering an old build. Settings, Updates, turns the look off. The Release workflow now builds
+  the three computer apps after the Android release is published; if one fails, the Android release
+  is untouched.
 - **The update asks before it spends your data (Android).** The update bar now says how big the
   update is (about 58 MB) before you tap anything. Update goes through the same question as a
   commentary download: on mobile data it shows the size and lets you download now, wait for Wi-Fi

@@ -12,6 +12,9 @@ String updateDownloadKey(ReleaseInfo release) => 'update:${release.version}';
 /// A bar at the foot of the page, above the places, when a newer Berea is out. One tap
 /// downloads it and opens the installer; Later puts it away until the next release.
 ///
+/// On a Mac, Windows or Linux computer the tap downloads the file, checks it and shows it in the
+/// Downloads folder, with the one step left to do in words. Berea does not replace itself there.
+///
 /// The update is about 58 MB, so the bar says so, and the download goes through the same data
 /// guard as a commentary: on mobile data, or on Wi-Fi Android marks as metered, it asks first.
 class UpdateBar extends StatelessWidget {
@@ -49,6 +52,24 @@ class UpdateBar extends StatelessWidget {
     );
   }
 
+  Future<void> _show(BuildContext context) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (await updates.show()) return;
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(content: Text('Berea could not open the folder. The file is at ${updates.savedAs}.')),
+    );
+  }
+
+  Future<void> _page(BuildContext context) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (await updates.showReleasePage()) return;
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(content: Text('Berea could not open your browser. The page is ${updates.available?.page ?? releasesPage}.')),
+    );
+  }
+
   void _later(ReleaseInfo release) {
     // A download that waits for Wi-Fi must not start after the reader put the bar away.
     guard.cancelWaiting(updateDownloadKey(release));
@@ -68,6 +89,7 @@ class UpdateBar extends StatelessWidget {
       final waiting = !busy && guard.isWaiting(updateDownloadKey(release));
       final percent = total == null || total == 0 ? null : (got * 100 ~/ total).clamp(0, 100);
       final size = release.bytes == null ? null : megabytes(release.bytes!);
+      final desktop = updates.platform.desktop;
       final text = switch (stage) {
         UpdateStage.downloading =>
           updates.note ??
@@ -75,6 +97,9 @@ class UpdateBar extends StatelessWidget {
                   ? 'Downloading Berea ${release.version}'
                   : 'Downloading Berea ${release.version} · $percent%'),
         UpdateStage.installing => 'Opening the installer',
+        UpdateStage.ready =>
+          'Berea ${release.version} is downloaded and checked (${release.fileName}). '
+              '${updates.platform.nextSteps} Your notes and settings are kept.',
         UpdateStage.failed => updates.failure ?? 'The update did not finish.',
         UpdateStage.idle when waiting =>
           'Waiting for Wi-Fi to download Berea ${release.version}'
@@ -112,15 +137,21 @@ class UpdateBar extends StatelessWidget {
                         onPressed: () => guard.cancelWaiting(updateDownloadKey(release)),
                         child: const Text('Cancel'),
                       ),
-                    if (!busy) ...[
+                    if (stage == UpdateStage.ready) ...[
+                      TextButton(onPressed: () => _later(release), child: const Text('Done')),
+                      FilledButton(onPressed: () => _show(context), child: const Text('Show file')),
+                    ] else if (!busy) ...[
                       TextButton(onPressed: () => _later(release), child: const Text('Later')),
+                      // Where Berea cannot fetch the file itself, the release page is the way out.
+                      if (desktop && stage == UpdateStage.failed)
+                        TextButton(onPressed: () => _page(context), child: const Text('Release page')),
                       if (!waiting)
                         FilledButton(
                           onPressed: () => _start(context, release),
                           child: Text(
                             stage == UpdateStage.failed
                                 ? 'Try again'
-                                : (updates.paused ? 'Continue' : 'Update'),
+                                : (updates.paused ? 'Continue' : (desktop ? 'Download' : 'Update')),
                           ),
                         ),
                     ],

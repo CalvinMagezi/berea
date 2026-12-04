@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'app_state.dart';
 import 'app_update.dart';
 
-/// Settings: the update check. Shown on Android only, where Berea can install what it finds.
+/// Settings: the update check. Shown where Berea can find and fetch an update: Android, Mac,
+/// Windows and Linux.
 class UpdateSettingsSection extends StatefulWidget {
   final AppState state;
   final ValueChanged<String> onMessage;
@@ -42,7 +43,7 @@ class _UpdateSettingsSectionState extends State<UpdateSettingsSection> {
             title: const Text('Look for a new version when Berea opens'),
             subtitle: Text(
               'Asks GitHub for the newest release, at most once a day. Nothing about you is sent. '
-              'A bar appears when one is out; nothing downloads until you tap Update.',
+              'A bar appears when one is out; nothing downloads until you tap it.',
               style: muted,
             ),
             value: _updates.checkOnOpen,
