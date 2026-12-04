@@ -17,6 +17,19 @@ and your own words, and nothing in it writes text for you.
   mercy and one repair to begin. Both open from the Prayer place. Settings has a reminder for each,
   off until turned on, at a time you choose. The booklets' sections, reading ticks and notebook copy
   are gone; the full texts stay in the project history.
+- **Downloads ask before they spend your data (Android and iPhone).** A commentary, the Greek
+  lexicon, the topics and the Middle Liddell definitions each show their size on the button. On
+  mobile data Berea says how big the download is and lets you download now, wait for Wi-Fi or
+  cancel; on Wi-Fi it just starts. Settings, Downloads, has Download only on Wi-Fi, which makes
+  mobile data wait for Wi-Fi without asking. A wait lasts while Berea is open. A commentary that
+  stopped halfway is now kept when Berea closes, and the next try fetches only what is missing and
+  says how much that is. Berea reads whether the phone is on Wi-Fi and nothing else about the
+  connection; a phone sharing another phone's data over Wi-Fi counts as Wi-Fi.
+- **First steps in the Bible.** A new install shows a card above the first chapter with the two
+  ways into study: press and hold a word to see the Hebrew or Greek behind it, which works with no
+  connection, and a button for the core commentaries with their size, through the same data
+  check. A tick shows each step done. The close button hides it, and Settings brings it back. A
+  reader who updates from an earlier version does not get it unasked.
 - **Update from inside Berea (Android).** When Berea opens, at most once a day, it asks GitHub for
   the newest release. If a newer one is out, a bar above the places says so; Update downloads it,
   checks it against the checksum GitHub published, and opens Android's installer. Later puts the

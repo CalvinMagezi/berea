@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'app_state.dart';
 import 'backup.dart';
 import 'commentary_settings.dart';
+import 'data_guard.dart';
 import 'practice_reminder_settings.dart';
+import 'setup_screen.dart';
 import 'reminder_settings.dart';
 import 'update_settings.dart';
 import 'share_berea.dart';
@@ -177,52 +179,89 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     );
   }
 
-  Future<void> _installLexicon(BuildContext context, {required bool fromFile}) async {
-    Uint8List? bytes;
-    if (fromFile) {
-      final picked = await FilePicker.pickFiles();
-      if (picked.isEmpty) return;
-      bytes = await picked.single.readAsBytes();
+  /// A pack from the Berea releases: from a file it installs at once; downloaded, it goes through
+  /// the data guard, which shows the size and waits for Wi-Fi when the reader wants.
+  Future<void> _installPack(
+    BuildContext context, {
+    required bool fromFile,
+    required String key,
+    required String name,
+    required String size,
+    required Future<void> Function({Uint8List? bytes}) install,
+    required String done,
+    required String failed,
+  }) async {
+    Future<void> run(Uint8List? bytes) async {
+      try {
+        await install(bytes: bytes);
+        if (mounted) setState(() {});
+        _say(done);
+      } catch (e) {
+        _say(plainFailure(e, failed));
+      }
     }
-    try {
-      await widget.state.installLexiconPack(bytes: bytes);
-      setState(() {});
-      _say('Full lexicon installed.');
-    } catch (e) {
-      _say(plainFailure(e, 'The lexicon pack could not be installed.'));
+
+    if (!fromFile) {
+      return startDownload(
+        context,
+        widget.state.dataGuard,
+        DownloadRequest(key: key, name: name, size: size, run: () => run(null), say: _say),
+      );
     }
+    final picked = await FilePicker.pickFiles();
+    if (picked.isEmpty) return;
+    await run(await picked.single.readAsBytes());
   }
 
-  Future<void> _installTopics(BuildContext context, {required bool fromFile}) async {
-    Uint8List? bytes;
-    if (fromFile) {
-      final picked = await FilePicker.pickFiles();
-      if (picked.isEmpty) return;
-      bytes = await picked.single.readAsBytes();
-    }
-    try {
-      await widget.state.installTopicsPack(bytes: bytes);
-      setState(() {});
-      _say('Topics installed.');
-    } catch (e) {
-      _say(plainFailure(e, 'The topics pack could not be installed.'));
-    }
-  }
+  Future<void> _installLexicon(BuildContext context, {required bool fromFile}) => _installPack(
+    context,
+    fromFile: fromFile,
+    key: 'lexicon',
+    name: 'The full Greek lexicon',
+    size: lexiconSize,
+    install: widget.state.installLexiconPack,
+    done: 'Full lexicon installed.',
+    failed: 'The lexicon pack could not be installed.',
+  );
 
-  Future<void> _installMiddleLiddell(BuildContext context, {required bool fromFile}) async {
-    Uint8List? bytes;
-    if (fromFile) {
-      final picked = await FilePicker.pickFiles();
-      if (picked.isEmpty) return;
-      bytes = await picked.single.readAsBytes();
+  Future<void> _installTopics(BuildContext context, {required bool fromFile}) => _installPack(
+    context,
+    fromFile: fromFile,
+    key: 'topics',
+    name: "Nave's and Torrey's topics",
+    size: topicsSize,
+    install: widget.state.installTopicsPack,
+    done: 'Topics installed.',
+    failed: 'The topics pack could not be installed.',
+  );
+
+  Future<void> _installMiddleLiddell(BuildContext context, {required bool fromFile}) =>
+      _installPack(
+        context,
+        fromFile: fromFile,
+        key: 'middleLiddell',
+        name: 'The Middle Liddell definitions',
+        size: middleLiddellSize,
+        install: widget.state.installMiddleLiddellPack,
+        done: 'Middle Liddell definitions installed.',
+        failed: 'The Middle Liddell pack could not be installed.',
+      );
+
+  /// The Download button of a pack, or the wait for Wi-Fi it stands in for.
+  Widget _downloadButton(String key, String size, VoidCallback onStart) {
+    final guard = widget.state.dataGuard;
+    if (guard.isWaiting(key)) {
+      return TextButton.icon(
+        icon: const Icon(Icons.wifi_find_outlined),
+        label: const Text('Waiting for Wi-Fi. Cancel'),
+        onPressed: () => guard.cancelWaiting(key),
+      );
     }
-    try {
-      await widget.state.installMiddleLiddellPack(bytes: bytes);
-      setState(() {});
-      _say('Middle Liddell definitions installed.');
-    } catch (e) {
-      _say(plainFailure(e, 'The Middle Liddell pack could not be installed.'));
-    }
+    return TextButton.icon(
+      icon: const Icon(Icons.download_outlined),
+      label: Text('Download, $size'),
+      onPressed: onStart,
+    );
   }
 
   /// A dialog where the reader writes to the Berea maker and sees, as they type, the whole message
@@ -425,10 +464,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    TextButton.icon(
-                      icon: const Icon(Icons.download_outlined),
-                      label: const Text('Download'),
-                      onPressed: () => _installLexicon(context, fromFile: false),
+                    _downloadButton(
+                      'lexicon',
+                      lexiconSize,
+                      () => _installLexicon(context, fromFile: false),
                     ),
                     TextButton.icon(
                       icon: const Icon(Icons.upload_file_outlined),
@@ -459,10 +498,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    TextButton.icon(
-                      icon: const Icon(Icons.download_outlined),
-                      label: const Text('Download'),
-                      onPressed: () => _installTopics(context, fromFile: false),
+                    _downloadButton(
+                      'topics',
+                      topicsSize,
+                      () => _installTopics(context, fromFile: false),
                     ),
                     TextButton.icon(
                       icon: const Icon(Icons.upload_file_outlined),
@@ -490,10 +529,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    TextButton.icon(
-                      icon: const Icon(Icons.download_outlined),
-                      label: const Text('Download'),
-                      onPressed: () => _installMiddleLiddell(context, fromFile: false),
+                    _downloadButton(
+                      'middleLiddell',
+                      middleLiddellSize,
+                      () => _installMiddleLiddell(context, fromFile: false),
                     ),
                     TextButton.icon(
                       icon: const Icon(Icons.upload_file_outlined),
@@ -549,6 +588,23 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   ],
                 ),
               ],
+              if (onPhone(context)) ...[
+                const Divider(height: 24),
+                Text('Downloads', style: Theme.of(context).textTheme.titleSmall),
+                WifiOnlySetting(guard: widget.state.dataGuard),
+              ],
+              if (!widget.state.firstStepsOn)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.flag_outlined),
+                    label: const Text('Show first steps in the Bible'),
+                    onPressed: () {
+                      widget.state.setFirstSteps(true);
+                      _say('First steps are back above the chapter.');
+                    },
+                  ),
+                ),
               const Divider(height: 24),
               CommentarySettings(
                 key: _parts[SettingsPart.commentary],

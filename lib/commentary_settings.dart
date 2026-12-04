@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_state.dart';
 import 'attributions_screen.dart';
 import 'commentary_packs.dart';
+import 'data_guard.dart';
 
 /// The Commentaries part of the settings: download, add from a file or delete each optional
 /// pack, and the licences of everything Berea carries.
@@ -58,8 +59,15 @@ class CommentarySettings extends StatelessWidget {
     final pin = commentaryPins[spec.id];
     final authors = [for (final id in spec.modules) commentaryModuleById(id)?.author ?? id];
     final progress = shelf.progress[spec.id];
+    final waiting = state.dataGuard.isWaiting('commentary:${spec.id}');
     final Widget action;
-    if (progress != null) {
+    if (waiting) {
+      action = IconButton(
+        tooltip: 'Stop waiting for Wi-Fi to download ${spec.title}',
+        icon: const Icon(Icons.wifi_find_outlined),
+        onPressed: () => state.dataGuard.cancelWaiting('commentary:${spec.id}'),
+      );
+    } else if (progress != null) {
       action = SizedBox.square(
         dimension: 24,
         child: CircularProgressIndicator(
@@ -79,7 +87,7 @@ class CommentarySettings extends StatelessWidget {
       action = IconButton(
         tooltip: 'Download ${spec.title}',
         icon: const Icon(Icons.download_outlined),
-        onPressed: pin == null ? null : () => _download(spec),
+        onPressed: pin == null ? null : () => _download(context, spec),
       );
     }
     return ListTile(
@@ -87,21 +95,22 @@ class CommentarySettings extends StatelessWidget {
       dense: true,
       title: Text(spec.title),
       subtitle: Text(
-        [authors.join('; '), if (pin != null) pin.sizeLabel].join(' · '),
+        [
+          authors.join('; '),
+          if (pin != null) pin.sizeLabel,
+          if (waiting) 'Waiting for Wi-Fi',
+        ].join(' · '),
         style: muted,
       ),
       trailing: action,
     );
   }
 
-  Future<void> _download(CommentaryPackSpec spec) async {
-    try {
-      await shelf.download(spec);
-      onMessage('${spec.title} installed.');
-    } catch (e) {
-      onMessage('${spec.title} could not be installed: $e');
-    }
-  }
+  Future<void> _download(BuildContext context, CommentaryPackSpec spec) => startDownload(
+    context,
+    state.dataGuard,
+    commentaryRequest(shelf, spec, say: onMessage),
+  );
 
   Future<void> _installFromFile() async {
     final picked = await FilePicker.pickFiles();

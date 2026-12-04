@@ -26,6 +26,7 @@ dependencies:
   flutter_timezone: ^5.1.1
   material_ui: ^1.11.0
   package_info_plus: ^10.2.2
+  connectivity_plus: ^7.3.2
 
 dev_dependencies:
   flutter_test:

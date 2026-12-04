@@ -6,7 +6,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 fail=0
 
-packages='flutter_edge_ai|flutter_gemma|sherpa_onnx|audioplayers|connectivity_plus|llama|onnxruntime|tflite|whisper|^  record:'
+# connectivity_plus is not here: it only reads whether the phone is on Wi-Fi, for the download
+# guard (lib/data_guard.dart). It left with the model it once gated and came back for this.
+packages='flutter_edge_ai|flutter_gemma|sherpa_onnx|audioplayers|llama|onnxruntime|tflite|whisper|^  record:'
 if grep -nE "^  ($packages)" pubspec.lock packages/harness/pubspec.lock 2>/dev/null; then
   echo "A model or voice package is in a pubspec.lock." >&2
   fail=1
