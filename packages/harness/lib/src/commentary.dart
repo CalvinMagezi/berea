@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'book_scope.dart';
 import 'search_text.dart';
 
 /// A public domain commentary Berea can carry, with the attribution shown beside its text.
@@ -270,9 +271,18 @@ class CommentarySearch {
   /// The best matches of each work, in catalog order and, within a work, best match first.
   final List<CommentaryHit> hits;
 
-  /// Comments that hold the words, by work, whether or not they are in [hits].
+  /// Comments that hold the words, by work, whether or not they are in [hits]. Only the works
+  /// asked for and the books in the scope are counted.
   final Map<String, int> totals;
-  const CommentarySearch(this.hits, this.totals);
+
+  /// The comments that hold the words in each work, in the scope, whatever works were asked for:
+  /// what choosing each work would list.
+  final Map<String, int> byWork;
+
+  /// The comments that hold the words in each book ([Book.id]), in the works asked for, whatever
+  /// the scope: where in the Bible the commentaries speak of the words.
+  final Map<int, int> byBook;
+  const CommentarySearch(this.hits, this.totals, {this.byWork = const {}, this.byBook = const {}});
 
   static const empty = CommentarySearch([], {});
 
@@ -409,8 +419,14 @@ class CommentaryLibrary {
   /// The comments, across the installed packs, that hold every word of [text] (or its exact
   /// words in order, when it is only function words). Each work's [perModule] best matches come
   /// back with the words marked, and [CommentarySearch.totals] counts all of a work's. A work with
-  /// no comment on the words is left out.
-  CommentarySearch search(String text, {int perModule = 5}) {
+  /// no comment on the words is left out. A [scope] keeps only the comments on those books, and
+  /// [works] only those works (every work when null).
+  CommentarySearch search(
+    String text, {
+    int perModule = 5,
+    BookScope scope = const BookScope.whole(),
+    Set<String>? works,
+  }) {
     final tokens = searchTokens(text);
     if (tokens.isEmpty || searchIsTooCommon(text)) return CommentarySearch.empty;
     final words = [
@@ -422,21 +438,34 @@ class CommentaryLibrary {
     final phrase = words.length > 1 ? phrasePattern(words) : null;
     final hits = <(int, CommentaryHit)>[];
     final totals = <String, int>{};
+    final byWork = <String, int>{};
+    final byBook = <int, int>{};
     for (final db in _packs.values) {
       try {
         final counts = db.select(
-          'SELECT e.module AS module, COUNT(*) AS n FROM entries_fts f '
-          'JOIN entries e ON e.id = f.rowid WHERE entries_fts MATCH ? GROUP BY e.module',
+          'SELECT e.module AS module, e.book AS book, COUNT(*) AS n FROM entries_fts f '
+          'JOIN entries e ON e.id = f.rowid WHERE entries_fts MATCH ? GROUP BY e.module, e.book',
           [match],
         );
+        final listed = <String, int>{};
         for (final c in counts) {
           final module = c['module'] as String;
-          totals[module] = (totals[module] ?? 0) + (c['n'] as int);
+          final book = c['book'] as int;
+          final n = c['n'] as int;
+          final chosen = works == null || works.contains(module);
+          final inScope = scope.contains(book);
+          if (inScope) byWork[module] = (byWork[module] ?? 0) + n;
+          if (chosen) byBook[book] = (byBook[book] ?? 0) + n;
+          if (chosen && inScope) listed[module] = (listed[module] ?? 0) + n;
+        }
+        for (final MapEntry(key: module, value: n) in listed.entries) {
+          totals[module] = (totals[module] ?? 0) + n;
           // A few more than are kept, so an exact phrase can come ahead of a better-scored scatter.
           final rows = db.select(
             'SELECT e.module, e.book, e.chapter, e.verse_start, e.verse_end, e.html_or_text '
             'FROM entries_fts f JOIN entries e ON e.id = f.rowid '
-            'WHERE entries_fts MATCH ? AND e.module = ? ORDER BY bm25(entries_fts) LIMIT ?',
+            'WHERE entries_fts MATCH ? AND e.module = ?${scope.sqlAnd('e.book')} '
+            'ORDER BY bm25(entries_fts) LIMIT ?',
             [match, module, perModule * _phraseLookahead],
           );
           final ranked = [
@@ -463,7 +492,12 @@ class CommentaryLibrary {
       final byModule = a.$2.$1.compareTo(b.$2.$1);
       return byModule != 0 ? byModule : a.$1.compareTo(b.$1);
     });
-    return CommentarySearch([for (final h in indexed) h.$2.$2], totals);
+    return CommentarySearch(
+      [for (final h in indexed) h.$2.$2],
+      totals,
+      byWork: byWork,
+      byBook: byBook,
+    );
   }
 
   static const _phraseLookahead = 4;

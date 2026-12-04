@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'book_scope.dart';
 import 'books.dart';
 import 'bsb_marks.dart';
 import 'importers.dart';
@@ -22,12 +23,20 @@ class Verse {
 }
 
 /// One labelled run of search hits, in Bible order. [total] counts them all; [verses] holds at
-/// most the first few.
+/// most the first page of them, and [ids] names every one, so the next page can be read with
+/// [BibleDb.versesByIds] when the reader asks for it.
 class SearchGroup {
   final String label;
   final List<Verse> verses;
   final int total;
-  const SearchGroup(this.label, this.verses, this.total);
+
+  /// Row ids of every verse of the group, in Bible order; empty for a group whose [verses] are
+  /// all of it (the publisher's headings).
+  final List<int> ids;
+
+  /// The translation the verses are read from.
+  final String translation;
+  const SearchGroup(this.label, this.verses, this.total, {this.ids = const [], this.translation = ''});
 }
 
 /// A word the search could not find, with every word of the translation one letter away from it.
@@ -41,7 +50,32 @@ class Spelling {
 class SearchResult {
   final List<SearchGroup> groups;
   final Spelling? spelling;
-  const SearchResult(this.groups, this.spelling);
+
+  /// Verses that hold the words, by book ([Book.id]), counted in [countedIn] before any scope
+  /// narrows the groups, so the reader sees where the words are, not only what is listed.
+  final Map<int, int> byBook;
+
+  /// The translation [byBook] is counted in; null when no verse was found.
+  final String? countedIn;
+
+  /// Something matched anywhere in the Bible, even when the scope leaves [groups] empty.
+  final bool matchedAnywhere;
+  const SearchResult(
+    this.groups,
+    this.spelling, {
+    this.byBook = const {},
+    this.countedIn,
+    this.matchedAnywhere = false,
+  });
+
+  bool get found => matchedAnywhere || groups.isNotEmpty;
+}
+
+/// What a search has counted while it ran.
+class _Tally {
+  final byBook = <int, int>{};
+  String? countedIn;
+  var any = false;
 }
 
 class WordTag {
@@ -815,23 +849,42 @@ class BibleDb {
   /// What the search box shows: groups that each say how their verses were found, every group
   /// in Bible order so no ranking is hidden. "Exact words" are confirmed against the verse text,
   /// because the index matches stems. Everything else is counted from the index's row ids, so no
-  /// verse text is read for a verse that is not listed. [perGroup] caps how many a group lists.
+  /// verse text is read for a verse that is not listed. [perGroup] caps how many a group lists
+  /// at first; a group's [SearchGroup.ids] name the rest. A [scope] keeps only the verses in those
+  /// books, and a group with none in them is left out.
   List<SearchGroup> searchVerses(
     String text, {
     String translation = defaultTranslation,
     int perGroup = 100,
-  }) {
+    BookScope scope = const BookScope.whole(),
+  }) => _search(text, translation, perGroup, scope).groups;
+
+  SearchResult _search(String text, String translation, int perGroup, BookScope scope) {
     final tokens = searchTokens(text);
-    if (tokens.isEmpty || searchIsTooCommon(text)) return const [];
-    return [
-      ..._verseGroups(tokens, translation, perGroup),
-      ..._headingGroup(tokens, translation, perGroup),
+    if (tokens.isEmpty || searchIsTooCommon(text)) return const SearchResult([], null);
+    final tally = _Tally();
+    final groups = [
+      ..._verseGroups(tokens, translation, perGroup, scope, tally),
+      ..._headingGroup(tokens, translation, perGroup, scope, tally),
     ];
+    return SearchResult(
+      groups,
+      null,
+      byBook: tally.byBook,
+      countedIn: tally.countedIn,
+      matchedAnywhere: tally.any,
+    );
   }
 
   /// The headings the translation's publisher printed that hold every word searched for, listed
   /// last and at the verse each one stands above. They are the publisher's, not Bible text.
-  List<SearchGroup> _headingGroup(List<String> tokens, String translation, int perGroup) {
+  List<SearchGroup> _headingGroup(
+    List<String> tokens,
+    String translation,
+    int perGroup,
+    BookScope scope,
+    _Tally tally,
+  ) {
     if (!_hasHeadings) return const [];
     final found = <Verse>[];
     for (final r in db.select(
@@ -841,31 +894,71 @@ class BibleDb {
       final words = searchTokens(r['text'] as String).toSet();
       if (tokens.every(words.contains)) found.add(_verse(r));
     }
-    if (found.isEmpty) return const [];
+    if (found.isNotEmpty) tally.any = true;
+    final kept = [
+      for (final v in found)
+        if (scope.contains(v.book.id)) v,
+    ];
+    if (kept.isEmpty) return const [];
     final label = 'Section headings, printed by the $translation publisher';
-    return [SearchGroup(label, found.take(perGroup).toList(), found.length)];
+    // Headings are few, so all of them are listed; there is no next page.
+    return [SearchGroup(label, kept, kept.length, translation: translation)];
   }
 
-  List<SearchGroup> _verseGroups(List<String> tokens, String translation, int perGroup) {
+  List<SearchGroup> _verseGroups(
+    List<String> tokens,
+    String translation,
+    int perGroup,
+    BookScope scope,
+    _Tally tally,
+  ) {
     final groups = <SearchGroup>[];
     final taken = <int>{};
-    void add(String label, Iterable<int> ids) {
+    void add(String label, Iterable<int> ids, [String? from]) {
       final fresh = [
         for (final id in ids)
           if (taken.add(id)) id,
       ];
       if (fresh.isEmpty) return;
-      groups.add(SearchGroup(label, _versesById(fresh.take(perGroup)), fresh.length));
+      final reads = from ?? translation;
+      tally.any = true;
+      // Where the words are is counted before the scope narrows the list, in one translation, so
+      // a verse that two groups read from two translations is not counted twice.
+      final books = _booksOf(fresh, reads);
+      tally.countedIn ??= reads;
+      if (tally.countedIn == reads) {
+        for (final b in books) {
+          tally.byBook[b] = (tally.byBook[b] ?? 0) + 1;
+        }
+      }
+      final kept = scope.isWhole
+          ? fresh
+          : [
+              for (var i = 0; i < fresh.length; i++)
+                if (scope.contains(books[i])) fresh[i],
+            ];
+      if (kept.isEmpty) return;
+      groups.add(
+        SearchGroup(
+          label,
+          _versesById(kept.take(perGroup)),
+          kept.length,
+          ids: kept,
+          translation: reads,
+        ),
+      );
     }
 
     final phraseQuery = '"${tokens.join(' ')}"';
     final phrase = phrasePattern(tokens);
     add('Exact words', _exactIds(phraseQuery, phrase, translation));
-    if (groups.isEmpty) {
+    // The other translations are tried only when this one has none anywhere, not when a scope
+    // has left none in the books asked for.
+    if (taken.isEmpty) {
       for (final other in bundledTranslations().where((t) => t != translation)) {
         final ids = _exactIds(phraseQuery, phrase, other);
         if (ids.isEmpty) continue;
-        add('Exact words in $other', ids);
+        add('Exact words in $other', ids, other);
         break;
       }
     }
@@ -908,11 +1001,29 @@ class BibleDb {
     String text, {
     String translation = defaultTranslation,
     int perGroup = 100,
+    BookScope scope = const BookScope.whole(),
   }) {
-    final groups = searchVerses(text, translation: translation, perGroup: perGroup);
-    if (groups.isNotEmpty || searchIsTooCommon(text)) return SearchResult(groups, null);
-    return SearchResult(groups, _spelling(searchTokens(text), translation));
+    final result = _search(text, translation, perGroup, scope);
+    if (result.found || searchIsTooCommon(text)) return result;
+    return SearchResult(result.groups, _spelling(searchTokens(text), translation));
   }
+
+  /// How many verses hold the exact words of [text] in each translation the database has, within
+  /// [scope]: the count of the "Exact words" group a search in that translation lists first.
+  /// Empty for a query that is not searched.
+  Map<String, int> exactCounts(String text, {BookScope scope = const BookScope.whole()}) {
+    final tokens = searchTokens(text);
+    if (tokens.isEmpty || searchIsTooCommon(text)) return const {};
+    final phraseQuery = '"${tokens.join(' ')}"';
+    final phrase = phrasePattern(tokens);
+    return {
+      for (final t in translations())
+        t: _countIn(_exactIds(phraseQuery, phrase, t), t, scope),
+    };
+  }
+
+  int _countIn(List<int> ids, String translation, BookScope scope) =>
+      scope.isWhole ? ids.length : _booksOf(ids, translation).where(scope.contains).length;
 
   /// Notes every word of each translation with the number of verses that hold it, for the
   /// spelling line. A builder calls this once the verses are loaded.
@@ -1068,7 +1179,11 @@ class BibleDb {
   /// A word that holds more of the search's words comes before one that holds fewer. Empty when
   /// the database has no word index, as the BSB-only database has none. It reads and never
   /// writes, so a read-only connection may call it.
-  List<WordMatch> searchWords(String text, {int limit = 40}) {
+  List<WordMatch> searchWords(
+    String text, {
+    int limit = 40,
+    BookScope scope = const BookScope.whole(),
+  }) {
     if (!_hasGlossIndex || limit <= 0) return const [];
     final typed = text.trim();
     final tokens = searchTokens(text);
@@ -1077,7 +1192,7 @@ class BibleDb {
       final code = strongsBase(typed.toUpperCase());
       final entry = lexicon(code);
       if (entry == null) return const [];
-      return [_wordMatch(entry, code, WordMatchKind.number, '', 0)];
+      return [_wordMatch(entry, code, WordMatchKind.number, '', 0, scope)];
     }
 
     final found = <String, _WordCandidate>{};
@@ -1137,7 +1252,7 @@ class BibleDb {
       if (entry == null) continue;
       // A word that only fills a slot in a sentence says nothing about the search's word.
       if (c.tier != _WordTier.spelled && isFunctionWord(entry)) continue;
-      out.add(_wordMatch(entry, c.code, c.tier.kind, c.terms.firstOrNull ?? '', c.glossed));
+      out.add(_wordMatch(entry, c.code, c.tier.kind, c.terms.firstOrNull ?? '', c.glossed, scope));
     }
     return out;
   }
@@ -1164,9 +1279,19 @@ class BibleDb {
     }
   }
 
-  WordMatch _wordMatch(LexEntry entry, String code, WordMatchKind kind, String term, int glossed) {
+  WordMatch _wordMatch(
+    LexEntry entry,
+    String code,
+    WordMatchKind kind,
+    String term,
+    int glossed,
+    BookScope scope,
+  ) {
     final text = mainTextFor(code);
-    final c = _countWhere(code, text == greekMainTextName ? 'AND ${_inEdition('NA28')}' : '');
+    final c = _countWhere(
+      code,
+      '${text == greekMainTextName ? 'AND ${_inEdition('NA28')}' : ''}${scope.sqlAnd('i.book')}',
+    );
     return WordMatch(
       entry: entry,
       code: code,
@@ -1242,6 +1367,7 @@ class BibleDb {
     db.execute('DELETE FROM meta WHERE key = ?', [_orderMetaKey]);
     db.execute('INSERT INTO meta VALUES (?, ?)', [_orderMetaKey, kept.join(',')]);
     _ranges = null;
+    _starts.clear();
   }
 
   /// Row ids of the verses the index matches, in Bible order. No verse text is read.
@@ -1280,6 +1406,56 @@ class BibleDb {
         if (kept.contains(id)) id,
     ];
   }
+
+  /// The books ([Book.id]) of the verse rows [ids] of [translation], in the same order. A
+  /// translation stored in Bible order is answered from where each book starts, with no read of
+  /// the verses; another is looked up row by row.
+  List<int> _booksOf(List<int> ids, String translation) {
+    if (_orderedRanges.containsKey(translation)) {
+      final starts = _bookStarts(translation);
+      if (starts.isNotEmpty) return [for (final id in ids) _bookAt(starts, id)];
+    }
+    final book = <int, int>{};
+    for (var i = 0; i < ids.length; i += _textChunk) {
+      final chunk = ids.sublist(i, min(i + _textChunk, ids.length));
+      for (final r in db.select(
+        'SELECT id, book FROM verses WHERE id IN (${List.filled(chunk.length, '?').join(',')})',
+        chunk,
+      )) {
+        book[r['id'] as int] = r['book'] as int;
+      }
+    }
+    return [for (final id in ids) book[id] ?? 0];
+  }
+
+  /// The first row id of each book of a translation stored in Bible order, with the book.
+  final _starts = <String, List<(int, int)>>{};
+
+  List<(int, int)> _bookStarts(String translation) => _starts.putIfAbsent(translation, () {
+    final rows = db.select(
+      'SELECT book, MIN(id) AS first FROM verses WHERE translation = ? GROUP BY book ORDER BY book',
+      [translation],
+    );
+    return [for (final r in rows) (r['first'] as int, r['book'] as int)];
+  });
+
+  /// The book whose rows hold [id]: the last book that starts at or before it.
+  static int _bookAt(List<(int, int)> starts, int id) {
+    var lo = 0;
+    var hi = starts.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi + 1) >> 1;
+      if (starts[mid].$1 <= id) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return starts[lo].$2;
+  }
+
+  /// The verses of the rows [ids], in Bible order, for the next page of a [SearchGroup].
+  List<Verse> versesByIds(Iterable<int> ids) => _versesById(ids);
 
   List<Verse> _versesById(Iterable<int> ids) {
     final list = ids.toList();

@@ -444,7 +444,7 @@ class _Sidebar extends StatelessWidget {
                   ),
                 ),
                 _SidebarRow(
-                  leading: const Icon(Icons.tune),
+                  leading: const Icon(Icons.settings_outlined),
                   label: 'Settings',
                   shortcut: '${Platform.isMacOS ? '⌘' : 'Ctrl+'},',
                   selected: false,

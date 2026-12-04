@@ -142,7 +142,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ),
           IconButton(tooltip: 'Add a prayer', onPressed: _add, icon: const Icon(Icons.add)),
           if (widget.onSettings case final open?)
-            IconButton(tooltip: 'Settings', icon: const Icon(Icons.tune), onPressed: open),
+            IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined), onPressed: open),
         ],
       ),
       body: ListView(
@@ -304,7 +304,7 @@ class _FirstTime extends StatelessWidget {
         title: const Text('Prayer'),
         actions: [
           if (onSettings case final open?)
-            IconButton(tooltip: 'Settings', icon: const Icon(Icons.tune), onPressed: open),
+            IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined), onPressed: open),
         ],
       ),
       body: Center(

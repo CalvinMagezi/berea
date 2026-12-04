@@ -36,7 +36,13 @@ commentary or a study page, to write a note, or to highlight them. Import a tran
 exact words (confirmed against the verse text), the other forms of the word, verses with all your
 words, verses with some of them, one group for every Hebrew or Greek word STEPBible's tagging
 glosses with your word, and the headings the BSB's publisher printed. A word no verse has comes
-back with the words one letter away. Each group says how its verses were found.
+back with the words one letter away. Each group says how its verses were found, lists its first 100
+verses and reads 100 more on request, so no verse is out of reach.
+
+Above the results a strip of 66 bars shows how many verses in each book have the words (verses, not
+times used). Tap a bar, or pick Whole Bible, Old Testament, New Testament or a book, to narrow the
+verses, the word counts and the commentary to those books. A line of chips counts the exact words in
+each translation and searches the one you tap, and the Commentary chip has one chip for each work.
 
 Search also looks past the verses. A word or short phrase lists the Hebrew and Greek words behind
 it (found through STEPBible's glosses and the lexicon, most used first, each saying why it is
@@ -101,7 +107,9 @@ database is built, not committed; `study.sqlite` holds everything you write.
 
 Search reads the index's row ids instead of joining every hit back to the verse table: on a Galaxy
 A32 that took queries from seconds to under a quarter of a second. The database records which
-translations are stored in Bible order (`meta.bible_order`), and only those take the fast path.
+translations are stored in Bible order (`meta.bible_order`), and only those take the fast path. The
+same order gives each verse's book from where each book starts, so the per-book counts and a book
+scope read no verse text; a translation not stored in order is looked up row by row.
 
 ## Data
 
@@ -229,7 +237,8 @@ flutter test integration_test -d macos   # notebooks smoke test, real app, throw
 ```
 
 `bin/search_check.dart` cuts four words from a sample of BSB verses and checks the verse is found,
-checks that 500 sampled words each return a result, and times the searches.
+checks that 500 sampled words each return a result, and times the searches, whole, narrowed to the
+New Testament and to one book, and the per-translation count.
 
 Release. Android is built and signed in CI (Actions, Release; steps in `docs/releasing.md`). A Mac
 build, which CI does not make, comes from this script (builds the data, runs every check, builds
@@ -255,6 +264,7 @@ lib/
   reader_screen.dart   offline reader, parallel text, selection bar, chapter picker
   search_screen.dart   the Search place: verses, the words behind a word, and commentary, each on
                        its own isolate
+  book_scope_bar.dart  the control that narrows to a testament or a book, with the 66-bar strip
   interlinear_sheet.dart  Hebrew and Greek words with lexicon entries
   word_study_screen.dart  a word's use, renderings and every verse
   commentary_sheet.dart, commentary_packs.dart  commentary, and the optional packs

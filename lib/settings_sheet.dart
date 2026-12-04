@@ -25,7 +25,7 @@ class SettingsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Settings',
-    icon: const Icon(Icons.tune),
+    icon: const Icon(Icons.settings_outlined),
     onPressed: () => showSettingsSheet(context, state),
   );
 }

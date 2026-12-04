@@ -358,17 +358,40 @@ class AppState extends ChangeNotifier {
 
   /// Searches the Bible off the UI isolate, on a read-only connection of its own, so a slow
   /// search cannot freeze the screen. A database held in memory is searched in place.
-  Future<SearchResult> searchVerses(String query, {required String translation, int perGroup = 100}) {
+  Future<SearchResult> searchVerses(
+    String query, {
+    required String translation,
+    int perGroup = 100,
+    BookScope scope = const BookScope.whole(),
+  }) {
     final path = db.filePath;
     if (path == null) {
-      return Future.value(db.searchResult(query, translation: translation, perGroup: perGroup));
+      return Future.value(
+        db.searchResult(query, translation: translation, perGroup: perGroup, scope: scope),
+      );
     }
     return Isolate.run(() {
       final reader = BibleDb(sqlite3.open(path, mode: OpenMode.readOnly));
       // Lets the system's file cache serve the index instead of this connection's small one.
       reader.db.execute('PRAGMA mmap_size = $_searchMmapBytes');
       try {
-        return reader.searchResult(query, translation: translation, perGroup: perGroup);
+        return reader.searchResult(query, translation: translation, perGroup: perGroup, scope: scope);
+      } finally {
+        reader.close();
+      }
+    });
+  }
+
+  /// How many verses hold the exact words of [query] in each translation, within [scope], found
+  /// off the UI isolate like [searchVerses].
+  Future<Map<String, int>> searchCounts(String query, {BookScope scope = const BookScope.whole()}) {
+    final path = db.filePath;
+    if (path == null) return Future.value(db.exactCounts(query, scope: scope));
+    return Isolate.run(() {
+      final reader = BibleDb(sqlite3.open(path, mode: OpenMode.readOnly));
+      reader.db.execute('PRAGMA mmap_size = $_searchMmapBytes');
+      try {
+        return reader.exactCounts(query, scope: scope);
       } finally {
         reader.close();
       }
@@ -376,13 +399,18 @@ class AppState extends ChangeNotifier {
   }
 
   /// The Hebrew and Greek words behind [query], found off the UI isolate like [searchVerses].
-  Future<List<WordMatch>> searchWords(String query, {int limit = 40}) {
+  /// Their counts are of the books in [scope].
+  Future<List<WordMatch>> searchWords(
+    String query, {
+    int limit = 40,
+    BookScope scope = const BookScope.whole(),
+  }) {
     final path = db.filePath;
-    if (path == null) return Future.value(db.searchWords(query, limit: limit));
+    if (path == null) return Future.value(db.searchWords(query, limit: limit, scope: scope));
     return Isolate.run(() {
       final reader = BibleDb(sqlite3.open(path, mode: OpenMode.readOnly));
       try {
-        return reader.searchWords(query, limit: limit);
+        return reader.searchWords(query, limit: limit, scope: scope);
       } finally {
         reader.close();
       }
@@ -390,8 +418,14 @@ class AppState extends ChangeNotifier {
   }
 
   /// What the installed commentaries say about [query], found off the UI isolate on connections
-  /// of its own, since the open packs belong to this one. Empty when none is installed.
-  Future<CommentarySearch> searchCommentary(String query, {int perModule = 5}) {
+  /// of its own, since the open packs belong to this one. Empty when none is installed. A [scope]
+  /// keeps the comments on those books, and [works] those works.
+  Future<CommentarySearch> searchCommentary(
+    String query, {
+    int perModule = 5,
+    BookScope scope = const BookScope.whole(),
+    Set<String>? works,
+  }) {
     final packs = commentary.installedFiles();
     if (packs.isEmpty) return Future.value(CommentarySearch.empty);
     return Isolate.run(() {
@@ -400,7 +434,7 @@ class AppState extends ChangeNotifier {
         for (final (id, path) in packs) {
           library.open(id, path);
         }
-        return library.search(query, perModule: perModule);
+        return library.search(query, perModule: perModule, scope: scope, works: works);
       } finally {
         library.closeAll();
       }
