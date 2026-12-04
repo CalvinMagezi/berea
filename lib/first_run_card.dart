@@ -5,6 +5,7 @@ import 'app_state.dart';
 import 'commentary_packs.dart';
 import 'commentary_sheet.dart';
 import 'data_guard.dart';
+import 'setup_screen.dart';
 import 'extras_hint.dart';
 import 'interlinear_sheet.dart';
 
@@ -93,9 +94,76 @@ class FirstStepsCard extends StatelessWidget {
                           'once${size == null ? '' : ', $size'}, then kept on this phone.',
                 action: _commentaryAction(context, haveCommentary, progress, waiting, verse),
               ),
+              const SizedBox(height: 8),
+              _topicsStep(context, verse),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// The third step: the topics that cite a verse. The pack is Nave's and Torrey's lists, so the
+  /// step says what it is and what it costs, and downloads only on the reader's tap, through the
+  /// same guard as Settings.
+  Widget _topicsStep(BuildContext context, Ref verse) {
+    final have = state.db.hasTopicWeb;
+    final waiting = state.dataGuard.isWaiting(_topicsKey);
+    return _step(
+      context,
+      done: have,
+      icon: Icons.account_tree_outlined,
+      title: 'See which topics cite a verse',
+      body: have
+          ? 'Search a verse, such as ${verse.label}, to see the topics in Nave and Torrey that '
+                'cite it, and open one to see the topics that share its passages.'
+          : "Nave's Topical Bible and Torrey's New Topical Textbook, for any verse. Free. "
+                'Downloaded once, $topicsSize, then kept on this $deviceNoun.',
+      action: have
+          ? TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: state.openSearch,
+              child: const Text('Open Search'),
+            )
+          : state.topicsInstalling && !waiting
+          ? const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: LinearProgressIndicator(semanticsLabel: 'Downloading the topics'),
+            )
+          : waiting
+          ? TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => state.dataGuard.cancelWaiting(_topicsKey),
+              child: const Text('Waiting for Wi-Fi. Cancel'),
+            )
+          : TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => _downloadTopics(context),
+              child: Text(state.db.hasTopics ? 'Update the topics' : 'Download the topics'),
+            ),
+    );
+  }
+
+  static const _topicsKey = 'topics';
+
+  Future<void> _downloadTopics(BuildContext context) {
+    void say(String m) => _say(context, m);
+    return startDownload(
+      context,
+      state.dataGuard,
+      DownloadRequest(
+        key: _topicsKey,
+        name: "Nave's and Torrey's topics",
+        size: topicsSize,
+        say: say,
+        run: () async {
+          try {
+            await state.installTopicsPack();
+            say('Topics installed.');
+          } catch (e) {
+            say(plainFailure(e, 'The topics pack could not be installed.'));
+          }
+        },
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:berea/app_state.dart';
 import 'package:berea/commentary_packs.dart';
 import 'package:berea/commentary_sheet.dart';
+import 'package:berea/extras_hint.dart';
 import 'package:berea/search_screen.dart';
 import 'package:berea/theme.dart';
 import 'package:berea/word_study_screen.dart';
@@ -357,5 +358,100 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.textContaining('Nave\'s Topical Bible and Torrey\'s New Topical Textbook'), findsOneWidget);
+  });
+
+  /// A topics pack of [topics] (work, name, lines of label and passages) with the verse and related
+  /// topic indexes, at [path].
+  void webPack(String path, List<(String, String, List<(String, List<TopicRef>)>)> topics) {
+    final raw = sqlite3.open(path)
+      ..execute('''
+        CREATE TABLE topics(id INTEGER PRIMARY KEY, work TEXT, name TEXT);
+        CREATE TABLE topic_lines(topic_id INTEGER, ord INTEGER, label TEXT, refs TEXT, PRIMARY KEY(topic_id, ord));
+        CREATE TABLE topic_chapters(book INTEGER, chapter INTEGER, topics BLOB, PRIMARY KEY(book, chapter)) WITHOUT ROWID;
+        CREATE TABLE topic_related(topic_id INTEGER PRIMARY KEY, related BLOB);
+      ''');
+    final forWeb = <WebTopic>[];
+    for (var i = 0; i < topics.length; i++) {
+      final (work, name, lines) = topics[i];
+      raw.execute('INSERT INTO topics VALUES (?, ?, ?)', [i + 1, work, name]);
+      for (var o = 0; o < lines.length; o++) {
+        raw.execute('INSERT INTO topic_lines VALUES (?, ?, ?, ?)', [
+          i + 1,
+          o,
+          lines[o].$1,
+          encodeTopicRefs(lines[o].$2),
+        ]);
+      }
+      forWeb.add((id: i + 1, lines: [for (final l in lines) TopicLine(l.$1, l.$2)]));
+    }
+    final web = buildTopicWeb(forWeb, (book, chapter) => 40);
+    for (final e in web.chapters.entries) {
+      raw.execute('INSERT INTO topic_chapters VALUES (?, ?, ?)', [e.key ~/ 1000, e.key % 1000, e.value]);
+    }
+    for (final e in web.related.entries) {
+      raw.execute('INSERT INTO topic_related VALUES (?, ?)', [e.key, e.value]);
+    }
+    raw.dispose();
+  }
+
+  TopicRef passage(int book, int chapter, int verse, [int? verseEnd]) =>
+      (book: book, chapter: chapter, verse: verse, verseEnd: verseEnd ?? verse, chapterEnd: chapter);
+
+  testWidgets('a verse lists the topics that cite it, and a topic lists those that share its passages', (
+    tester,
+  ) async {
+    final state = (await tester.runAsync(() => open(withTopics: false)))!;
+    final pack = '${state.supportDir.path}/web.sqlite';
+    webPack(pack, [
+      ('Nave', 'Faith', [('IN CHRIST', [passage(43, 3, 14, 18)])]),
+      ('Torrey', 'Belief', [('Brings life', [passage(43, 3, 15, 17)])]),
+      ('Nave', 'Water', [('', [passage(43, 4, 14)])]),
+    ]);
+    state.db.attachTopics(pack);
+    await search(tester, state, 'John 3:16');
+    expect(find.text('Topics that cite John 3:16 · 2'), findsOneWidget);
+    expect(find.text('Nave · IN CHRIST'), findsOneWidget);
+    expect(find.text('Torrey · Brings life'), findsOneWidget);
+    expect(find.text('Water'), findsNothing);
+
+    await tester.tap(find.text('Belief'));
+    await tester.pumpAndSettle();
+    expect(find.text('Brings life'), findsOneWidget);
+    expect(find.text('Topics that share its passages'), findsOneWidget);
+    expect(find.text('Nave · 3 shared verses'), findsOneWidget);
+    await tester.tap(find.text('Faith'));
+    await tester.pumpAndSettle();
+    expect(find.text('IN CHRIST'), findsOneWidget);
+    expect(find.text('Torrey · 3 shared verses'), findsOneWidget);
+  });
+
+  testWidgets('a verse no topic cites says so, and a chapter or a range lists no topics', (tester) async {
+    final state = (await tester.runAsync(() => open(withTopics: false)))!;
+    final pack = '${state.supportDir.path}/web.sqlite';
+    webPack(pack, [
+      ('Nave', 'Faith', [('', [passage(43, 3, 16)])]),
+    ]);
+    state.db.attachTopics(pack);
+    await search(tester, state, 'John 3:17');
+    expect(find.text("No topic in Nave's or Torrey's lists cites John 3:17."), findsOneWidget);
+    await search(tester, state, 'John 3');
+    expect(find.textContaining('Topics that cite'), findsNothing);
+    await search(tester, state, 'John 3:16-17');
+    expect(find.textContaining('Topics that cite'), findsNothing);
+  });
+
+  testWidgets('a verse search without the topics pack, or with an older one, says what to download', (
+    tester,
+  ) async {
+    final none = (await tester.runAsync(() => open(withTopics: false)))!;
+    await search(tester, none, 'John 3:16');
+    expect(find.text('Topics that cite John 3:16'), findsOneWidget);
+    expect(find.text(searchTopicsOfVerseHint), findsOneWidget);
+    expect(find.text('Download in Settings'), findsOneWidget);
+
+    final old = (await tester.runAsync(open))!;
+    await search(tester, old, 'John 3:16');
+    expect(find.text(searchTopicsOfVerseUpdateHint), findsOneWidget);
+    expect(find.text('Update in Settings'), findsOneWidget);
   });
 }

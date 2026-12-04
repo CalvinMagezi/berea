@@ -20,6 +20,7 @@ const _searchDelay = Duration(milliseconds: 300);
 /// kind is one tap away on its own chip.
 const _wordsPreview = 5;
 const _topicsPreview = 4;
+const _citesPreview = 6;
 const _commentsPreviewPerWork = 1;
 const _commentsPerWork = 5;
 
@@ -50,7 +51,9 @@ class _SearchScreenState extends State<SearchScreen> {
   Spelling? _spelling;
   var _words = const <WordMatch>[];
   var _commentary = CommentarySearch.empty;
-var _topics = const <TopicMatch>[];
+  var _topics = const <TopicMatch>[];
+  var _cites = const <TopicCite>[];
+  Ref? _citedVerse;
   final _field = TextEditingController();
   final _focus = FocusNode();
   var _kind = _Kind.all;
@@ -106,6 +109,8 @@ var _topics = const <TopicMatch>[];
     _words = const [];
     _commentary = CommentarySearch.empty;
     _topics = const [];
+    _cites = const [];
+    _citedVerse = null;
     _kind = _Kind.all;
   }
 
@@ -146,8 +151,19 @@ var _topics = const <TopicMatch>[];
       _answer(
         request,
         _Kind.topics,
-        () async => s.db.searchTopics(query, limit: _topicsListed),
-        (found) => _topics = found,
+        () async {
+          final verse = _singleVerse(query);
+          return (
+            s.db.searchTopics(query, limit: _topicsListed),
+            verse,
+            verse == null ? const <TopicCite>[] : s.db.topicsCiting(verse.book.id, verse.chapter, verse.verseStart!),
+          );
+        },
+        (found) {
+          _topics = found.$1;
+          _citedVerse = found.$2;
+          _cites = found.$3;
+        },
       ),
       _answer(
         request,
@@ -217,9 +233,19 @@ var _topics = const <TopicMatch>[];
     _Kind.all => 0,
     _Kind.verses => _groups.fold(0, (n, g) => n + g.total),
     _Kind.words => _words.length,
-    _Kind.topics => _topics.length,
+    _Kind.topics => _topics.length + _cites.length,
     _Kind.commentary => _commentary.total,
   };
+
+  /// The one verse a query names, such as John 3:16. A chapter or a range names none: topics are
+  /// listed for a verse, and a range would need a choice of which verse Berea does not make.
+  static Ref? _singleVerse(String query) {
+    final found = RefParser.parse(query);
+    if (found.length != 1) return null;
+    final r = found.single;
+    final v = r.verseStart;
+    return v == null || (r.verseEnd != null && r.verseEnd != v) ? null : r;
+  }
 
   bool get _deepFirst =>
       RegExp(r'[\p{L}\p{N}]+', unicode: true).allMatches(_query).length <= _deepFirstWords;
@@ -307,7 +333,7 @@ var _topics = const <TopicMatch>[];
     final scheme = Theme.of(context).colorScheme;
     if (_query.isEmpty) return [_Examples(onTry: _try)];
     final nothing =
-        _groups.isEmpty && _words.isEmpty && _topics.isEmpty && _commentary.hits.isEmpty;
+        _groups.isEmpty && _words.isEmpty && _topics.isEmpty && _cites.isEmpty && _commentary.hits.isEmpty;
     if (_searched && !_verseSearchFailed && nothing && _spelling == null && !hasRefs) {
       return [
         Padding(
@@ -326,15 +352,16 @@ var _topics = const <TopicMatch>[];
     final topics = _topicSection(context);
     final topicsOffer = _topics.isEmpty ? topics : const <Widget>[];
     final comments = _commentarySection(context);
+    final cites = _citeSection(context);
     return switch (_kind) {
       _Kind.verses => verses,
       _Kind.words => words,
-      _Kind.topics => topics,
+      _Kind.topics => [...cites, ...topics],
       _Kind.commentary => comments,
       _Kind.all =>
         _deepFirst
-            ? [...words, ...topics, ...comments, ...verses]
-            : [...verses, ...words, ...(_topics.isEmpty ? const [] : topics), ...comments, ...topicsOffer],
+            ? [...cites, ...words, ...topics, ...comments, ...verses]
+            : [...cites, ...verses, ...words, ...(_topics.isEmpty ? const [] : topics), ...comments, ...topicsOffer],
     };
   }
 
@@ -398,6 +425,68 @@ var _topics = const <TopicMatch>[];
           () => setState(() => _kind = _Kind.words),
         ),
     ];
+  }
+
+  /// The topics that cite the verse a query names, from the topics pack: the verse itself first,
+  /// then the topics that cite only its whole chapter. Each shows the author's own words for the
+  /// line that cites it.
+  List<Widget> _citeSection(BuildContext context) {
+    final verse = _citedVerse;
+    if (verse == null || !_searched) return const [];
+    final s = widget.state;
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: scheme.onSurfaceVariant);
+    if (!s.db.hasTopicWeb) {
+      return [
+        _Header('Topics that cite ${verse.label}'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: s.db.hasTopics
+              ? ExtrasHint(
+                  state: s,
+                  part: SettingsPart.topics,
+                  text: searchTopicsOfVerseUpdateHint,
+                  button: 'Update in Settings',
+                )
+              : ExtrasHint(state: s, part: SettingsPart.topics, text: searchTopicsOfVerseHint),
+        ),
+      ];
+    }
+    if (_cites.isEmpty) {
+      return [
+        _Header('Topics that cite ${verse.label}'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text("No topic in Nave's or Torrey's lists cites ${verse.label}.", style: muted),
+        ),
+      ];
+    }
+    final preview = _kind == _Kind.all;
+    final shown = preview ? _cites.take(_citesPreview).toList() : _cites;
+    return [
+      _Header('Topics that cite ${verse.label} · ${_cites.length}'),
+      for (final c in shown)
+        ListTile(
+          title: Text(c.topic.name),
+          subtitle: Text(_citeLine(c), maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            _release();
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => TopicScreen(state: s, topic: c.topic)),
+            );
+          },
+        ),
+      if (preview && _cites.length > shown.length)
+        _ShowAll('Show all ${_cites.length} topics', () => setState(() => _kind = _Kind.topics)),
+    ];
+  }
+
+  /// The work, then the author's words for the lines that cite the verse.
+  static String _citeLine(TopicCite c) {
+    final words = c.labels.take(2).join(' · ');
+    final what = c.wholeChapter ? 'names the whole chapter' : words;
+    return what.isEmpty ? c.topic.work : '${c.topic.work} · $what';
   }
 
   List<Widget> _topicSection(BuildContext context) {

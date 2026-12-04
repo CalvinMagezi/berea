@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Topics by verse.** Search a verse, such as John 3:16, and a Topics group lists the topics in
+  Nave's Topical Bible and Torrey's New Topical Textbook that cite it, the verse itself before
+  those that cite only its chapter, each with the author's own words for the line. Open a topic and
+  it lists up to twelve other topics that cite some of the same verses, with how many verses both
+  cite. Both lists are counted from the passages the two books print; Berea writes nothing. They
+  come in the topics pack, now about 200 KB larger (4.0 MB), so a pack downloaded before this
+  offers an update in Settings, and the first steps offer the topics to a new install, asking
+  before it spends mobile data like every other download.
+
 ## 0.9.2
 
 - **A Mac download for 0.9.1's update fixes.** 0.9.1 reached phones, Windows and Linux, but its Mac

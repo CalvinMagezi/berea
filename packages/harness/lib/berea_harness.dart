@@ -13,6 +13,7 @@ export 'src/scripture_links.dart';
 export 'src/search_text.dart' show phrasePattern, searchIsTooCommon;
 export 'src/sources.dart';
 export 'src/study_packet.dart';
+export 'src/topic_web.dart';
 export 'src/topics.dart';
 export 'src/verse_paragraph.dart';
 export 'src/word_study.dart';
