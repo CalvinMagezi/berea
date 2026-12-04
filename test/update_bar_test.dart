@@ -72,6 +72,27 @@ void main() {
     return (updates, guard);
   }
 
+  /// Waits, in real time, until the update has handed the file to the installer and ended, or has
+  /// failed. The download writes and renames real files, which take as long as the disk takes, so
+  /// a fixed number of event-queue turns can run out first; waiting for the outcome cannot.
+  Future<void> finished(UpdateService updates) async {
+    final done = Completer<void>();
+    void check() {
+      final ended = updates.stage == UpdateStage.idle || updates.stage == UpdateStage.failed;
+      if (ended && (installed.isNotEmpty || updates.stage == UpdateStage.failed) && !done.isCompleted) {
+        done.complete();
+      }
+    }
+
+    updates.addListener(check);
+    try {
+      check();
+      await done.future.timeout(const Duration(seconds: 30));
+    } finally {
+      updates.removeListener(check);
+    }
+  }
+
   Future<void> show(WidgetTester tester, UpdateService updates, DataGuard guard) => tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
@@ -123,8 +144,9 @@ void main() {
     await show(tester, updates, guard);
     await tester.runAsync(() async {
       await tester.tap(find.text('Update'));
-      await pumpEventQueue(times: 50);
+      await finished(updates);
     });
+    expect(updates.stage, UpdateStage.idle);
     expect(find.byType(AlertDialog), findsNothing);
     expect(downloads, 1);
     expect(installed, hasLength(1));
