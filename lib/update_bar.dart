@@ -18,13 +18,17 @@ class UpdateBar extends StatelessWidget {
       final stage = updates.stage;
       final (got, total) = updates.progress;
       final busy = stage == UpdateStage.downloading || stage == UpdateStage.installing;
+      final percent = total == null || total == 0 ? null : (got * 100 ~/ total).clamp(0, 100);
       final text = switch (stage) {
         UpdateStage.downloading =>
-          total == null || total == 0
-              ? 'Downloading Berea ${release.version}'
-              : 'Downloading Berea ${release.version} · ${(got * 100 ~/ total).clamp(0, 100)}%',
+          updates.note ??
+              (percent == null
+                  ? 'Downloading Berea ${release.version}'
+                  : 'Downloading Berea ${release.version} · $percent%'),
         UpdateStage.installing => 'Opening the installer',
         UpdateStage.failed => updates.failure ?? 'The update did not finish.',
+        UpdateStage.idle when updates.paused =>
+          'Download paused${percent == null ? '' : ' at $percent%'}. Update continues from there.',
         UpdateStage.idle => 'Berea ${release.version} is available',
       };
       return Material(
@@ -43,14 +47,22 @@ class UpdateBar extends StatelessWidget {
                     Expanded(
                       child: Text(
                         text,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w600),
                       ),
                     ),
+                    if (stage == UpdateStage.downloading)
+                      TextButton(onPressed: updates.stop, child: const Text('Pause')),
                     if (!busy) ...[
                       TextButton(onPressed: updates.later, child: const Text('Later')),
                       FilledButton(
                         onPressed: updates.update,
-                        child: Text(stage == UpdateStage.failed ? 'Try again' : 'Update'),
+                        child: Text(
+                          stage == UpdateStage.failed
+                              ? 'Try again'
+                              : (updates.paused ? 'Continue' : 'Update'),
+                        ),
                       ),
                     ],
                   ],

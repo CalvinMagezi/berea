@@ -21,7 +21,10 @@ and your own words, and nothing in it writes text for you.
   the newest release. If a newer one is out, a bar above the places says so; Update downloads it,
   checks it against the checksum GitHub published, and opens Android's installer. Later puts the
   bar away until the next release. Settings, Updates, turns the look off and has Check now. It
-  sends nothing about you. Releases are now built and signed in CI (Actions, Release), so a
+  sends nothing about you. Built for a weak connection: the download keeps what has arrived, retries
+  by itself when the signal drops, continues where it stopped after Pause, a closed app or a failed
+  try, and a failure says what happened and offers Try again instead of ending the app. Berea asks
+  Android's leave to install apps before it downloads, not after. Releases are now built and signed in CI (Actions, Release), so a
   phone no longer needs a cable and a laptop; see docs/releasing.md.
 - **Removed:** Study (the chat), Ask, Go deeper, drafting a study page, Listen, voice questions and
   dictation, the helper download and its settings, and Gemma and Ollama support. The Android APK is
