@@ -45,10 +45,10 @@ def plain(text):
     return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
 
 
-def speak(tts, text, sid):
+def speak(tts, text, sid, steps=STEPS):
     config = sherpa_onnx.GenerationConfig()
     config.sid = sid
-    config.num_steps = STEPS
+    config.num_steps = steps
     config.extra = {"lang": "en"}
     audio = tts.generate(plain(text), config)
     if not len(audio.samples):
@@ -101,6 +101,10 @@ def page(title, body):
     return f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{html.escape(title)}</title><style>{CSS}</style><h1>{html.escape(title)}</h1>{body}'
 
 
+def fix_note(segment):
+    return f'<br><mark>Typo fix: {html.escape(segment["fixed"])}</mark>' if "fixed" in segment else ""
+
+
 def segment_html(segment):
     e = html.escape
     text, kind = e(segment["text"]), segment["kind"]
@@ -109,7 +113,7 @@ def segment_html(segment):
     if kind in ("commentary", "rewrite"):
         label = f'{e(segment["work"])} · {e(segment["author"])} · on {e(segment["ref"])}'
         if kind == "commentary":
-            return f'<span>{text}</span><span class="chip"><b>{label}</b><br>{e(segment["paragraph"])}</span>'
+            return f'<span>{text}</span><span class="chip"><b>{label}</b><br>{e(segment["paragraph"])}{fix_note(segment)}</span>'
         return f'<span class="model">{text}</span><span class="chip"><b>Model retelling. {label}</b><br>Original: {e(segment["original"])}</span>'
     return f'<span class="{kind}">{text} </span>'
 
@@ -145,58 +149,80 @@ def shared(mine, other):
     return round(sum(g in seen for g in mine) / len(mine), 3) if mine else 0
 
 
+def voice_brief(tts, folder, script, load_seconds):
+    started = time.time()
+    seconds = render(tts, folder, script["turns"])
+    voice_seconds = time.time() - started
+    report = {
+        "ref": script["ref"],
+        "level": script["level"],
+        "words": sum(len(s["text"].split()) for t in script["turns"] for s in t["segments"]),
+        "audio_minutes": round(seconds / 60, 2),
+        "voice_seconds": round(voice_seconds, 1),
+        "voice_load_seconds": round(load_seconds, 2),
+        "realtime_factor": round(voice_seconds / seconds, 3),
+        # macOS reports ru_maxrss in bytes; the figure is the peak of the whole voice run so far.
+        "voice_peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+        "voices": HOSTS,
+        "flow_steps": STEPS,
+        "opus_bytes": (folder / "brief.opus").stat().st_size,
+        "moves": script["moves"],
+        "turn_durations": [
+            {"turn": i, "host": t["host"], "move": t["move"], "seconds": round(t["duration"], 2), "pause_after": t["pause"]}
+            for i, t in enumerate(script["turns"])
+        ],
+        **script["stats"],
+    }
+    transcript(folder, script)
+    print(f'{folder.parent.name}: {report["audio_minutes"]} min, voiced in {voice_seconds:.1f} s')
+    return report
+
+
 def main(root):
-    scripts = {p.parent: json.loads(p.read_text()) for p in sorted(root.glob("*/level*/script.json"))}
+    """Voices the new Level 0 only; earlier renders stay as the "before"."""
+    scripts = {p.parent: json.loads(p.read_text()) for p in sorted(root.glob("*/level0-ear/script.json"))}
     started = time.time()
     tts = load_tts(root / "data" / "voice")
     load_seconds = time.time() - started
-    reports = {}
-    for folder, script in scripts.items():
-        started = time.time()
-        seconds = render(tts, folder, script["turns"])
-        voice_seconds = time.time() - started
-        stats = script["stats"]
-        reports[folder] = {
-            "ref": script["ref"],
-            "level": script["level"],
-            "words": sum(len(s["text"].split()) for t in script["turns"] for s in t["segments"]),
-            "audio_minutes": round(seconds / 60, 2),
-            "voice_seconds": round(voice_seconds, 1),
-            "voice_load_seconds": round(load_seconds, 2),
-            "realtime_factor": round(voice_seconds / seconds, 3),
-            # macOS reports ru_maxrss in bytes; the figure is the peak of the whole voice run so far.
-            "voice_peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-            "voices": HOSTS,
-            "flow_steps": STEPS,
-            "opus_bytes": (folder / "brief.opus").stat().st_size,
-            "moves": script["moves"],
-            **stats,
-        }
-        transcript(folder, script)
-        print(f'{folder.relative_to(root)}: {reports[folder]["audio_minutes"]} min, voiced in {voice_seconds:.1f} s')
+    reports = {folder: voice_brief(tts, folder, script, load_seconds) for folder, script in scripts.items()}
     for folder, report in reports.items():
         mine = scripts[folder]["turns"]
-        level0 = scripts.get(folder.parent / "level0")
-        others = [s for f, s in scripts.items() if f.name == folder.name and f.parent != folder.parent]
+        others = [g for f, s in scripts.items() if f != folder for g in grams(s["turns"])]
+        authored = [g for f, s in scripts.items() if f != folder for g in grams(s["turns"], True)]
         report["repetition"] = {
-            "shared_4grams_with_level0": shared(grams(mine), grams(level0["turns"])),
-            "shared_4grams_with_other_chapter": shared(grams(mine), [g for s in others for g in grams(s["turns"])]),
-            "authored_shared_4grams_with_other_chapter": shared(grams(mine, True), [g for s in others for g in grams(s["turns"], True)]),
+            "shared_4grams_with_other_chapters": shared(grams(mine), others),
+            "authored_shared_4grams_with_other_chapters": shared(grams(mine, True), authored),
         }
         (folder / "report.json").write_text(json.dumps(report, indent=1))
-    index(root, reports)
+    index(root)
 
 
-def index(root, reports):
-    rows = "".join(
-        f'<tr><td>{r["ref"]}</td><td>{f.name}</td><td><audio controls preload="none" src="{f.relative_to(root)}/brief.m4a"></audio></td>'
-        f'<td><a href="{f.relative_to(root)}/transcript.html">transcript</a> · <a href="{f.relative_to(root)}/report.json">report</a></td>'
-        f'<td>{r["words"]}</td><td>{r["audio_minutes"]}</td><td>{r.get("model_seconds", 0):.1f}</td><td>{r["voice_seconds"]}</td>'
-        f'<td>{r.get("checks", {}).get("turns_rejected", 0)}/{r.get("checks", {}).get("turns_attempted", 0)}</td></tr>'
-        for f, r in reports.items()
+def cell(root, folder):
+    path = folder / "report.json"
+    if not path.exists():
+        return "<td>none</td>"
+    report = json.loads(path.read_text())
+    where = folder.relative_to(root)
+    return (
+        f'<td><audio controls preload="metadata" src="{where}/brief.m4a"></audio><br>'
+        f'{report["audio_minutes"]} min, {report["words"]} words · <a href="{where}/transcript.html">transcript</a> · '
+        f'<a href="{where}/report.json">report</a></td>'
     )
-    head = "".join(f"<th>{h}</th>" for h in ["Chapter", "Level", "Audio", "Read", "Words", "Minutes", "Model s", "Voice s", "Rejected"])
-    (root / "index.html").write_text(page("Berea five-minute brief proof", f"<table><tr>{head}</tr>{rows}</table>").replace("max-width:52rem", "max-width:80rem"))
+
+
+def index(root):
+    chapters = sorted({p.parent.parent for p in root.glob("*/level0*/report.json")})
+    rows = "".join(f'<tr><th>{c.name.replace("-", " ")}</th>{cell(root, c / "level0")}{cell(root, c / "level0-ear")}</tr>' for c in chapters)
+    older = "".join(
+        f'<li>{p.parent.parent.name} {p.parent.name}: <a href="{p.parent.relative_to(root)}/transcript.html">transcript</a></li>'
+        for p in sorted(root.glob("*/level[12]/transcript.html"))
+    )
+    body = (
+        '<p><a href="voices/index.html">Choose the voices</a></p>'
+        f"<table><tr><th>Chapter</th><th>Level 0 before</th><th>Level 0 for the ear</th></tr>{rows}</table>"
+        f"<h2>Earlier model levels</h2><ul>{older}</ul>"
+    )
+    (root / "index.html").write_text(page("Berea five-minute brief proof", body).replace("max-width:52rem", "max-width:80rem"))
 
 
 if __name__ == "__main__":

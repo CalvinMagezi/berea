@@ -7,13 +7,17 @@ import 'package:berea_harness/berea_harness.dart';
 const scriptureGram = 6;
 const maxJoinWords = 20;
 const bannedAuthoredWords = ['mean', 'should', 'must', 'worth', 'key', 'deeper', 'promise'];
+final _application = RegExp(
+  r'\b(?:today|for us|apply|our lives|your life)\b',
+  caseSensitive: false,
+);
 
 final _word = RegExp(r"[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*", unicode: true);
 final _digits = RegExp(r'\p{Nd}+', unicode: true);
 final _quote = RegExp(r'["“”«»‹›‚„`′″]|(?<!\p{L})[‘’\x27]|<<|>>', unicode: true);
 
 /// "chapter 3" and "verse six" are references that RefParser, wanting a book, does not see.
-final _spokenRef = RegExp(
+final spokenRef = RegExp(
   r'\b(?:chapters?|verses?)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty)\b',
   caseSensitive: false,
 );
@@ -225,7 +229,7 @@ class Checker {
     if (allowSourceWording) borrowed.removeAll(grams(source, scriptureGram));
     final refs = [
       for (final m in RefParser.matches(output)) m.ref.label,
-      for (final m in _spokenRef.allMatches(output)) m[0]!,
+      for (final m in spokenRef.allMatches(output)) m[0]!,
     ];
     return {
       if (_quote.hasMatch(output)) 'quotation': [_quote.firstMatch(output)![0]!],
@@ -242,5 +246,7 @@ List<String> authoredProblems(Iterable<String> lines) => [
     for (final w in bannedAuthoredWords)
       if (RegExp('\\b$w(?:s|ing|t|ed)?\\b', caseSensitive: false).hasMatch(line)) '"$w" in: $line',
     if (line.contains('—')) 'em-dash in: $line',
+    if (line.startsWith('Let us')) '"Let us" opens: $line',
+    if (_application.hasMatch(line)) 'application in: $line',
   ],
 ];

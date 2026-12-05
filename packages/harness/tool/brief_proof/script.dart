@@ -1,6 +1,7 @@
 // Level 0: moves filled from data, with no model. A turn is one speaker; its segments say where
 // each word came from.
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:berea_harness/berea_harness.dart';
 import 'package:crypto/crypto.dart';
@@ -11,13 +12,23 @@ import 'moves.dart';
 
 const targetWords = 690;
 const _startComments = 3;
-const _wordsSpot = 2;
 const _crosses = 2;
 const _recallMin = 10;
 const _recallMax = 40;
-const turnPause = 0.4;
-const movePause = 1.1;
+
+/// Seconds of quiet after a turn.
+const turnPause = 0.35;
+const versePause = 0.7;
+const movePause = 1.0;
+const sectionPause = 1.8;
 const recallPause = 3.0;
+const pauseTable = {
+  'between turns': turnPause,
+  'after a verse is read': versePause,
+  'between moves': movePause,
+  'before a new BSB section': sectionPause,
+  'before a recall answer': recallPause,
+};
 const _numberedBooks = {'1': 'First', '2': 'Second', '3': 'Third'};
 
 class Segment {
@@ -97,6 +108,13 @@ String _refWords(Ref r) {
   return to == null || to == from ? '$head, verse $from' : '$head, verses $from to $to';
 }
 
+/// A verse that stops on a comma or inside a quotation, given a falling stop for the voice only.
+String falling(String speech) {
+  final core = speech.replaceFirst(RegExp(r'[“”"‘’\x27 ]+$'), '');
+  if (RegExp(r'[.?!]$').hasMatch(core)) return speech;
+  return '${core.replaceFirst(RegExp(r'[,;:\-–— ]+$'), '')}.';
+}
+
 /// A verse cut at the punctuation nearest its middle word; the two halves rejoin to the verse.
 (String, String) halves(String verse) {
   final spaces = [for (final m in RegExp(' ').allMatches(verse)) m.start];
@@ -129,7 +147,8 @@ class Filler {
     return Segment(
       'verse',
       text,
-      speech: spoken(text),
+      // The first half of a recall stays open, since the answer follows it.
+      speech: half == '1' ? spoken(text) : falling(spoken(text)),
       info: {'ref': ref.label, if (half != null) 'half': half},
     );
   }
@@ -172,15 +191,31 @@ class Brief {
   final Ref chapter;
   final int last;
   final List<String> headings;
+  final List<int> sectionStarts;
+
+  /// What was left out and why, for the report and the review file.
+  final skipped = <String, List<Skip>>{};
+  final refused = <String, int>{};
+  final chosen = <Comment>[];
+  int candidates = 0;
+  List<Comment> _found = const [];
   final _used = <String, int>{};
-  Brief._(this.lib, this.chapter, this.last, this.headings) : fill = Filler(lib);
+  Brief._(this.lib, this.chapter, this.last, this.headings, this.sectionStarts)
+    : fill = Filler(lib);
 
   factory Brief(Library lib, Ref chapter) {
     final verses = lib.db.verses(chapter, translation: bsb);
-    return Brief._(lib, chapter, verses.last.verse, [
+    final headings = [
       for (final h in lib.db.headings(chapter.book, chapter.chapter, translation: bsb))
-        if (const {'s1', 's2'}.contains(h.kind)) h.text,
-    ]);
+        if (const {'s1', 's2'}.contains(h.kind)) h,
+    ];
+    return Brief._(
+      lib,
+      chapter,
+      verses.last.verse,
+      [for (final h in headings) h.text],
+      [for (final h in headings) h.verse],
+    );
   }
 
   String get book => chapter.book.name;
@@ -198,7 +233,11 @@ class Brief {
       'chapter': '${chapter.chapter}',
       'first': '1',
       'last': '$last',
-      'headings': headings.join('; '),
+      'shape': switch (headings.length) {
+        1 => 'one section, headed ${headings.first}',
+        2 => '2 sections, headed ${_list(headings)}',
+        final n => '$n sections, the first headed ${headings.first}',
+      },
     };
     return Move(
       'open',
@@ -211,7 +250,13 @@ class Brief {
   }
 
   Move commentMove(Comment c) {
-    final slots = {'verse': '${c.verse}', 'ref': label(c.verse), 'author': c.author};
+    final ranged = c.end > c.verse;
+    final slots = {
+      'verse': '${c.verse}',
+      'end': '${c.end}',
+      'ref': label(c.verse),
+      'author': c.author,
+    };
     final seg = Segment(
       'commentary',
       c.exact,
@@ -220,19 +265,22 @@ class Brief {
         'author': c.author,
         'module': c.module,
         'paragraph': c.paragraph,
-        'ref': label(c.verse),
+        'ref': ranged ? '${label(c.verse)}-${c.end}' : label(c.verse),
+        if (c.fixes.isNotEmpty)
+          'fixed': c.fixes.map((f) => 'pack reads "${f.before}", spoken "${f.after}"').join('; '),
       },
     );
-    final turns = fill.turns(_variant('comment', commentatorMoves), slots, commentary: seg);
-    final aside = _variant('aside', interjections);
-    turns.add(Turn(asker, fill.line(aside, slots, null)));
-    final verse = lib.verseText(lib.one(chapter, c.verse));
+    final variant = ranged
+        ? _variant('range', rangeCommentMoves)
+        : _variant('comment', commentatorMoves);
+    final turns = fill.turns(variant, slots, commentary: seg);
+    turns.add(Turn(asker, fill.line(_variant('aside', interjections), slots, null)));
     return Move(
       'comment-${c.verse}',
       'comment',
       c.verse,
       '${c.author} on verse ${c.verse}',
-      '${slots.values.join(' ')} $verse ${c.exact}',
+      '${slots.values.join(' ')} ${c.exact}',
       turns,
       comment: c,
     );
@@ -305,8 +353,10 @@ class Brief {
     }
     if (lib.crossCount(chapter, top) == 0) throw StateError('No cross references to close on.');
     final slots = {
-      'headings': headings.join('; '),
-      'words': _list([for (final w in words) w.translit]),
+      'shape': headings.length > 2
+          ? '${headings.first} and, at the end, ${headings.last}'
+          : _list(headings),
+      'words': words.isEmpty ? 'none this time' : _list([for (final w in words) w.translit]),
       'verse': '$top',
     };
     return Move(
@@ -319,43 +369,75 @@ class Brief {
     );
   }
 
-  /// Verses with a readable comment, the most cross-referenced first, no two adjacent.
+  int _votes(Comment c) => lib.db.xrefs(lib.one(chapter, c.verse)).fold(0, (n, x) => n + x.votes);
+
+  bool _overlaps(Comment a, Comment b) => a.verse <= b.end + 1 && b.verse <= a.end + 1;
+
+  /// Excerpts in the order to take them: each time one from the author heard least, then the
+  /// best score with a small lift for a verse many others point to. None next to one taken.
   List<Comment> _commentChoices() {
-    final all = lib.comments(chapter, last);
-    final verses = [
-      for (final v in all.keys)
-        if (all[v]!.isNotEmpty) v,
-    ];
-    final votes = {
-      for (final v in verses) v: lib.db.xrefs(lib.one(chapter, v)).fold(0, (n, x) => n + x.votes),
-    };
-    verses.sort((a, b) => votes[a] != votes[b] ? votes[b]! - votes[a]! : a - b);
-    final chosen = <Comment>[];
-    for (final v in verses) {
-      if (chosen.any((c) => (c.verse - v).abs() <= 1)) continue;
-      // The author heard least so far, then by the reference's hash, so the voices rotate.
-      int heard(Comment c) => chosen.where((o) => o.author == c.author).length;
-      final options = [...all[v]!]
-        ..sort(
-          (a, b) => heard(a) != heard(b)
-              ? heard(a) - heard(b)
-              : pick('${label(v)}/${a.module}', 1000) - pick('${label(v)}/${b.module}', 1000),
-        );
-      chosen.add(options.first);
+    final (found, out, why) = lib.comments(chapter, last);
+    skipped['commentary entries'] = out;
+    refused.addAll(why);
+    candidates = found.length;
+    _found = found;
+    final rank = {for (final c in found) c: c.score + min(_votes(c), 200) / 10};
+    final rest = [...found]
+      ..sort((a, b) => rank[a] != rank[b] ? rank[b]!.compareTo(rank[a]!) : a.verse - b.verse);
+    final taken = <Comment>[];
+    while (rest.isNotEmpty) {
+      int heard(Comment c) => taken.where((o) => o.author == c.author).length;
+      final free = [
+        for (final c in rest)
+          if (!taken.any((t) => _overlaps(t, c))) c,
+      ];
+      if (free.isEmpty) break;
+      final fewest = free.map(heard).reduce(min);
+      final next = free.firstWhere((c) => heard(c) == fewest);
+      taken.add(next);
+      rest.remove(next);
     }
-    return chosen;
+    return taken;
+  }
+
+  /// The BSB section a verse is in, counted from 0.
+  int _section(int verse) => sectionStarts.where((s) => s <= verse).length - 1;
+
+  void _pace(List<Move> moves) {
+    for (var i = 0; i < moves.length; i++) {
+      final turns = moves[i].turns;
+      for (final t in turns) {
+        if (t.pause == turnPause && t.segments.last.kind == 'verse') t.pause = versePause;
+      }
+      if (i + 1 == moves.length) continue;
+      final next = moves[i + 1];
+      final crosses = next.verse <= last && _section(next.verse) > _section(moves[i].verse);
+      turns.last.pause = crosses && moves[i].kind != 'open' ? sectionPause : movePause;
+    }
+  }
+
+  String _describe(Comment c) =>
+      '${c.module} on verses ${c.verse} to ${c.end}, "${c.exact.split(' ').take(8).join(' ')}..."';
+
+  String _whyUnused(Comment c) {
+    for (final t in chosen) {
+      if (_overlaps(t, c)) return 'on or next to the verses of a chosen ${t.module} note';
+    }
+    return 'the brief had reached about $targetWords words';
   }
 
   List<Move> level0() {
     final choices = _commentChoices();
-    final words = lib.words(chapter).take(_wordsSpot).toList();
-    final crossFrom = choices.map((c) => c.verse).toList();
-    final topics = lib.topics(chapter, last);
+    final (words, weak) = lib.words(chapter);
+    skipped['words'] = weak;
+    final (topics, offTopic) = lib.topics(chapter, last, words);
+    skipped['topics'] = offTopic;
     final open = _open();
+    final taken = choices.take(_startComments).toList();
     final middle = <Move>[
-      for (final c in choices.take(_startComments)) commentMove(c),
+      for (final c in taken) commentMove(c),
       for (final w in words) _word(w),
-      for (final x in crossFrom.map((v) => lib.cross(chapter, v)).nonNulls.take(_crosses))
+      for (final x in taken.map((c) => lib.cross(chapter, c.verse)).nonNulls.take(_crosses))
         _cross(x),
       if (topics.isNotEmpty) _topic(topics.first),
     ];
@@ -363,27 +445,33 @@ class Brief {
     var total = [open, close, ...middle].fold(0, (n, m) => n + m.wordCount);
     for (final c in choices.skip(_startComments)) {
       final extra = commentMove(c);
-      if (total + extra.wordCount ~/ 2 > targetWords) break;
+      if (total + extra.wordCount > targetWords) break;
       middle.add(extra);
+      taken.add(c);
       total += extra.wordCount;
     }
+    chosen.addAll(taken..sort((a, b) => a.verse - b.verse));
+    skipped['excerpts that pass the rules but are not used'] = [
+      for (final c in _found)
+        if (!taken.contains(c)) (what: _describe(c), why: _whyUnused(c)),
+    ];
     // Stable by verse, so a move about a later verse never comes first.
     final order = [for (var i = 0; i < middle.length; i++) (i, middle[i])]
       ..sort((a, b) => a.$2.verse != b.$2.verse ? a.$2.verse - b.$2.verse : a.$1 - b.$1);
     final sorted = [for (final (_, m) in order) m];
-    final heard = [
+    // Recall a verse the brief has read; failing that, one it commented on.
+    final read = [
       for (final m in sorted)
-        if (m.comment != null) m.verse,
+        if (m.comment != null && m.comment!.end == m.comment!.verse) m.verse,
     ];
-    if (heard.isEmpty) throw StateError('No readable commentary on $book ${chapter.chapter}.');
-    final fit = heard.where((v) {
+    final pool = read.isNotEmpty ? read : [for (final c in chosen) c.verse];
+    if (pool.isEmpty) throw StateError('No readable commentary on $book ${chapter.chapter}.');
+    final fit = pool.where((v) {
       final n = wordsOf(lib.verseText(lib.one(chapter, v))).length;
       return n >= _recallMin && n <= _recallMax;
     });
-    final moves = [open, ...sorted, _recall(fit.isEmpty ? heard.first : fit.first), close];
-    for (final m in moves) {
-      if (m.turns.last.pause == turnPause) m.turns.last.pause = movePause;
-    }
+    final moves = [open, ...sorted, _recall(fit.isEmpty ? pool.first : fit.first), close];
+    _pace(moves);
     return moves;
   }
 }

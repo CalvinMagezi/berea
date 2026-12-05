@@ -1,0 +1,518 @@
+{
+ "ref": "Acts 10",
+ "level": 0,
+ "words": 678,
+ "audio_minutes": 4.85,
+ "voice_seconds": 31.2,
+ "voice_load_seconds": 0.24,
+ "realtime_factor": 0.107,
+ "voice_peak_rss_bytes": 800063488,
+ "voices": {
+  "A": 3,
+  "B": 6
+ },
+ "flow_steps": 5,
+ "opus_bytes": 779452,
+ "moves": [
+  "open",
+  "word-h\u014dra",
+  "topic",
+  "word-burseus",
+  "comment-9",
+  "comment-15",
+  "comment-25",
+  "comment-34",
+  "cross-34",
+  "comment-48",
+  "cross-48",
+  "recall",
+  "close"
+ ],
+ "turn_durations": [
+  {
+   "turn": 0,
+   "host": "A",
+   "move": "open",
+   "seconds": 1.71,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 1,
+   "host": "B",
+   "move": "open",
+   "seconds": 8.59,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 2,
+   "host": "A",
+   "move": "word-h\u014dra",
+   "seconds": 2.4,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 3,
+   "host": "B",
+   "move": "word-h\u014dra",
+   "seconds": 7.08,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 4,
+   "host": "A",
+   "move": "topic",
+   "seconds": 2.59,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 5,
+   "host": "B",
+   "move": "topic",
+   "seconds": 4.29,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 6,
+   "host": "A",
+   "move": "word-burseus",
+   "seconds": 4.18,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 7,
+   "host": "B",
+   "move": "word-burseus",
+   "seconds": 7.29,
+   "pause_after": 1.8
+  },
+  {
+   "turn": 8,
+   "host": "B",
+   "move": "comment-9",
+   "seconds": 10.4,
+   "pause_after": 0.7
+  },
+  {
+   "turn": 9,
+   "host": "A",
+   "move": "comment-9",
+   "seconds": 2.75,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 10,
+   "host": "B",
+   "move": "comment-9",
+   "seconds": 15.44,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 11,
+   "host": "A",
+   "move": "comment-9",
+   "seconds": 1.24,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 12,
+   "host": "B",
+   "move": "comment-15",
+   "seconds": 9.72,
+   "pause_after": 0.7
+  },
+  {
+   "turn": 13,
+   "host": "A",
+   "move": "comment-15",
+   "seconds": 2.42,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 14,
+   "host": "B",
+   "move": "comment-15",
+   "seconds": 28.72,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 15,
+   "host": "A",
+   "move": "comment-15",
+   "seconds": 1.26,
+   "pause_after": 1.8
+  },
+  {
+   "turn": 16,
+   "host": "A",
+   "move": "comment-25",
+   "seconds": 4.65,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 17,
+   "host": "B",
+   "move": "comment-25",
+   "seconds": 16.95,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 18,
+   "host": "A",
+   "move": "comment-25",
+   "seconds": 2.07,
+   "pause_after": 1.8
+  },
+  {
+   "turn": 19,
+   "host": "A",
+   "move": "comment-34",
+   "seconds": 3.64,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 20,
+   "host": "B",
+   "move": "comment-34",
+   "seconds": 27.54,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 21,
+   "host": "A",
+   "move": "comment-34",
+   "seconds": 2.23,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 22,
+   "host": "A",
+   "move": "cross-34",
+   "seconds": 3.23,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 23,
+   "host": "B",
+   "move": "cross-34",
+   "seconds": 6.33,
+   "pause_after": 1.8
+  },
+  {
+   "turn": 24,
+   "host": "B",
+   "move": "comment-48",
+   "seconds": 9.67,
+   "pause_after": 0.7
+  },
+  {
+   "turn": 25,
+   "host": "A",
+   "move": "comment-48",
+   "seconds": 3.21,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 26,
+   "host": "B",
+   "move": "comment-48",
+   "seconds": 27.87,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 27,
+   "host": "A",
+   "move": "comment-48",
+   "seconds": 1.96,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 28,
+   "host": "A",
+   "move": "cross-48",
+   "seconds": 2.42,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 29,
+   "host": "B",
+   "move": "cross-48",
+   "seconds": 15.68,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 30,
+   "host": "A",
+   "move": "recall",
+   "seconds": 4.69,
+   "pause_after": 3.0
+  },
+  {
+   "turn": 31,
+   "host": "B",
+   "move": "recall",
+   "seconds": 5.97,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 32,
+   "host": "A",
+   "move": "close",
+   "seconds": 1.76,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 33,
+   "host": "B",
+   "move": "close",
+   "seconds": 14.8,
+   "pause_after": 0.35
+  }
+ ],
+ "build_packet_seconds": 0.492381,
+ "dart_peak_rss_bytes": 460521472,
+ "model": "none",
+ "scaffolding_before": {
+  "leading lemma or verse number": 4,
+  "Greek, Hebrew or Latin": 1,
+  "etc.": 1,
+  "opens mid-thought": 1,
+  "reference or number": 1
+ },
+ "scaffolding_after": {},
+ "authors": [
+  "Adam Clarke",
+  "Albert Barnes",
+  "Jamieson, Fausset and Brown",
+  "Matthew Henry"
+ ],
+ "excerpt_candidates": 57,
+ "skipped": {
+  "commentary entries": [
+   "JFB on verses 1 to 2: under 25 clean words in a row (sentences refused: 1 reference or number, 1 fragment, 1 bracketed citation)",
+   "JFB on verses 3 to 6: under 25 clean words in a row (sentences refused: 2 fragment, 1 reference or number)",
+   "JFB on verses 7 to 8: under 25 clean words in a row (sentences refused: 1 fragment, 1 reference or number, 1 bracketed citation)",
+   "JFB on verses 9 to 16: under 25 clean words in a row (sentences refused: 2 fragment)",
+   "JFB on verses 30 to 33: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "JFB on verses 34 to 35: under 25 clean words in a row (sentences refused: 1 reference or number, 1 fragment)",
+   "JFB on verses 36 to 38: under 25 clean words in a row (sentences refused: 2 reference or number, 1 fragment)",
+   "JFB on verses 39 to 43: under 25 clean words in a row (sentences refused: 2 fragment, 1 reference or number)",
+   "JFB on verses 44 to 45: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "JFB on verses 46 to 48: under 25 clean words in a row (sentences refused: 1 reference or number, 1 quotes Scripture)",
+   "Clarke on verses 3 to 3: under 25 clean words in a row (sentences refused: 2 reference or number)",
+   "Clarke on verses 8 to 8: under 25 clean words in a row (sentences refused: 1 quotes Scripture)",
+   "Clarke on verses 12 to 12: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Clarke on verses 14 to 14: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin, 1 polemic against a named group)",
+   "Clarke on verses 15 to 15: under 25 clean words in a row (sentences refused: 2 quotes Scripture)",
+   "Clarke on verses 16 to 16: under 25 clean words in a row",
+   "Clarke on verses 22 to 22: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Clarke on verses 23 to 23: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Clarke on verses 24 to 24: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin, 1 reference or number)",
+   "Clarke on verses 27 to 27: under 25 clean words in a row",
+   "Clarke on verses 29 to 29: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Clarke on verses 30 to 30: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin)",
+   "Clarke on verses 33 to 33: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin, 1 points at text the listener cannot hear)",
+   "Clarke on verses 34 to 34: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Clarke on verses 38 to 38: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin)",
+   "Clarke on verses 39 to 39: under 25 clean words in a row",
+   "Clarke on verses 40 to 40: under 25 clean words in a row",
+   "Clarke on verses 45 to 45: under 25 clean words in a row",
+   "Clarke on verses 46 to 46: under 25 clean words in a row",
+   "Clarke on verses 47 to 47: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Barnes on verses 8 to 8: under 25 clean words in a row",
+   "Barnes on verses 13 to 13: under 25 clean words in a row (sentences refused: 1 fragment)",
+   "Barnes on verses 16 to 16: under 25 clean words in a row (sentences refused: 1 reference or number, 1 fragment)",
+   "Barnes on verses 19 to 19: under 25 clean words in a row (sentences refused: 2 reference or number)",
+   "Barnes on verses 20 to 20: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Barnes on verses 22 to 22: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Barnes on verses 23 to 23: under 25 clean words in a row (sentences refused: 4 reference or number)",
+   "Barnes on verses 24 to 24: under 25 clean words in a row (sentences refused: 1 fragment)",
+   "Barnes on verses 25 to 25: under 25 clean words in a row (sentences refused: 1 reference or number, 1 fragment)",
+   "Barnes on verses 26 to 26: under 25 clean words in a row (sentences refused: 1 quotes Scripture, 1 reference or number)",
+   "Barnes on verses 27 to 27: under 25 clean words in a row",
+   "Barnes on verses 29 to 29: under 25 clean words in a row (sentences refused: 1 reference or number, 1 fragment)",
+   "Barnes on verses 30 to 30: under 25 clean words in a row (sentences refused: 6 reference or number)",
+   "Barnes on verses 31 to 31: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Barnes on verses 33 to 33: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Barnes on verses 39 to 39: under 25 clean words in a row (sentences refused: 3 reference or number, 1 points at text the listener cannot hear)",
+   "Barnes on verses 40 to 40: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Barnes on verses 41 to 41: under 25 clean words in a row (sentences refused: 2 reference or number, 1 points at text the listener cannot hear)",
+   "Barnes on verses 42 to 42: under 25 clean words in a row (sentences refused: 5 reference or number, 1 points at text the listener cannot hear)",
+   "Barnes on verses 43 to 43: under 25 clean words in a row (sentences refused: 4 reference or number)",
+   "Barnes on verses 45 to 45: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Barnes on verses 46 to 46: under 25 clean words in a row (sentences refused: 2 reference or number)"
+  ],
+  "words": [
+   "an\u0113r (man): weak word",
+   "horama (vision): no BSB gloss",
+   "ele\u0113mosun\u0113 (charity): no BSB gloss",
+   "theos (God): a name"
+  ],
+  "topics": [
+   "Catholicity: names nothing in the chapter text",
+   "Gentiles: a person or place of the chapter",
+   "Missions: names nothing in the chapter text",
+   "Dream: names nothing in the chapter text",
+   "Family: names nothing in the chapter text",
+   "Joppa: a person or place of the chapter",
+   "Heathen: names nothing in the chapter text",
+   "Peter: a person or place of the chapter",
+   "Parables: names nothing in the chapter text",
+   "Holy Spirit: a person or place of the chapter",
+   "Jesus, the Christ: a person or place of the chapter",
+   "Apostles: names nothing in the chapter text",
+   "Armies: names nothing in the chapter text",
+   "Charism: names nothing in the chapter text",
+   "Miracles: names nothing in the chapter text",
+   "Simon: a person or place of the chapter",
+   "Trinity: names nothing in the chapter text",
+   "Defilement: names nothing in the chapter text",
+   "Heathen, the: names nothing in the chapter text",
+   "Language: names nothing in the chapter text",
+   "Miraculous Gifts of the Holy Spirit: names nothing in the chapter text",
+   "Prophecies Respecting Christ: names nothing in the chapter text",
+   "Beneficence: names nothing in the chapter text",
+   "Bigotry: names nothing in the chapter text",
+   "Caesarea: a person or place of the chapter",
+   "Hospitality: names nothing in the chapter text",
+   "Leather: names nothing in the chapter text",
+   "Religion: names nothing in the chapter text",
+   "Reverence: names nothing in the chapter text",
+   "Tanning: names nothing in the chapter text",
+   "Works: names nothing in the chapter text",
+   "god: a person or place of the chapter",
+   "Apostles, the: names nothing in the chapter text",
+   "Circumcision: names nothing in the chapter text",
+   "Families: names nothing in the chapter text",
+   "Holy Spirit, the Personality of: a person or place of the chapter",
+   "Idolatry: names nothing in the chapter text",
+   "Jews, the: a person or place of the chapter",
+   "Judea, Modern: a person or place of the chapter",
+   "Alms: names nothing in the chapter text",
+   "Canaan: names nothing in the chapter text",
+   "Character: names nothing in the chapter text",
+   "Circumcision: names nothing in the chapter text",
+   "Faith: names nothing in the chapter text",
+   "Fasting: names nothing in the chapter text",
+   "Gentiles: a person or place of the chapter",
+   "Homage: names nothing in the chapter text",
+   "Humility: names nothing in the chapter text",
+   "Language: names nothing in the chapter text",
+   "Liberality: names nothing in the chapter text",
+   "Minister, Christian: names nothing in the chapter text",
+   "Obedience: names nothing in the chapter text",
+   "Respect of Persons: names nothing in the chapter text",
+   "Zeal, Religious: names nothing in the chapter text",
+   "art: names nothing in the chapter text",
+   "law: names nothing in the chapter text",
+   "man: names nothing in the chapter text",
+   "Arts of the: names nothing in the chapter text",
+   "Beasts: names nothing in the chapter text",
+   "Character of Saints: names nothing in the chapter text",
+   "Christ is god: a person or place of the chapter",
+   "Christ, Character of: a person or place of the chapter",
+   "Faith: names nothing in the chapter text",
+   "Fasting: names nothing in the chapter text",
+   "Galilee: a person or place of the chapter",
+   "Masters: names nothing in the chapter text",
+   "Missionaries, all Christians Should be as: names nothing in the chapter text",
+   "Pardon: names nothing in the chapter text",
+   "Prophecy: names nothing in the chapter text",
+   "Resurrection of Christ, the: names nothing in the chapter text",
+   "Roman Empire, the: names nothing in the chapter text",
+   "Scriptures, the: names nothing in the chapter text",
+   "Titles and Names of Christ: names nothing in the chapter text",
+   "Works, Good: names nothing in the chapter text"
+  ],
+  "excerpts that pass the rules but are not used": [
+   "MHCC on verses 1 to 8, \"Wherever the fear of God rules in the...\": on or next to the verses of a chosen Clarke note",
+   "MHCC on verses 9 to 18, \"The prejudices of Peter against the Gentiles, would...\": on or next to the verses of a chosen Clarke note",
+   "MHCC on verses 19 to 33, \"When we see our call clear to any...\": on or next to the verses of a chosen JFB note",
+   "MHCC on verses 44 to 48, \"The Holy Ghost fell upon others after they...\": on or next to the verses of a chosen MHCC note",
+   "JFB on verses 17 to 24, \"The preparations here made--of Peter for his Gentile...\": on or next to the verses of a chosen JFB note",
+   "MHC on verses 1 to 8, \"When he sent: As soon as ever the...\": on or next to the verses of a chosen Clarke note",
+   "MHC on verses 9 to 18, \"When he was very hungry, yet he would...\": on or next to the verses of a chosen Clarke note",
+   "MHC on verses 19 to 33, \"Some give these words another sense: From four...\": on or next to the verses of a chosen JFB note",
+   "MHC on verses 34 to 43, \"God not only sent him, but was present...\": on or next to the verses of a chosen MHCC note",
+   "MHC on verses 44 to 48, \"We have here the issue and effect of...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 1 to 1, \"Wherever he sees it necessary, St. Luke carefully...\": the brief had reached about 690 words",
+   "Clarke on verses 2 to 2, \"The choice of such a person, through whom...\": the brief had reached about 690 words",
+   "Clarke on verses 4 to 4, \"Pious and sincere prayers are high in God's...\": the brief had reached about 690 words",
+   "Clarke on verses 6 to 6, \"From this it appears that matters of great...\": the brief had reached about 690 words",
+   "Clarke on verses 7 to 7, \"We do not find that it was then,...\": the brief had reached about 690 words",
+   "Clarke on verses 10 to 10, \"The dinner among the ancients was a very...\": on or next to the verses of a chosen Clarke note",
+   "Clarke on verses 11 to 11, \"Perhaps intended to be an emblem of the...\": the brief had reached about 690 words",
+   "Clarke on verses 13 to 13, \"The Jews and Gentiles are certainly represented by...\": the brief had reached about 690 words",
+   "Clarke on verses 17 to 17, \"How exactly does every thing in the conduct...\": the brief had reached about 690 words",
+   "Clarke on verses 21 to 21, \"A sudden, unexpected speech, like the address of...\": the brief had reached about 690 words",
+   "Clarke on verses 25 to 25, \"Prostrations to superiors were common in all Asiatic...\": on or next to the verses of a chosen JFB note",
+   "Clarke on verses 26 to 26, \"\"I am not an angel; I am come...\": on or next to the verses of a chosen JFB note",
+   "Clarke on verses 28 to 28, \"A Gentile is not to be avoided because...\": on or next to the verses of a chosen JFB note",
+   "Clarke on verses 31 to 31, \"The reader must recollect that in the case...\": the brief had reached about 690 words",
+   "Clarke on verses 35 to 35, \"In such a state, God requires that a...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 36 to 36, \"Few verses in the New Testament have perplexed...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 37 to 37, \"St. Peter does not intimate that any miracle...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 41 to 41, \"Let it only be announced, \"Here is the...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 42 to 42, \"The word quick we retain from our ancient...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 43 to 43, \"All that is implied in pardon of sin,...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 44 to 44, \"In what manner this gift was bestowed we...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 1 to 1, \"Probably a band or regiment that was composed...\": the brief had reached about 690 words",
+   "Barnes on verses 2 to 2, \"The Sandwich Islands were very much in this...\": the brief had reached about 690 words",
+   "Barnes on verses 3 to 3, \"The importance of the occasion--the introduction of the...\": the brief had reached about 690 words",
+   "Barnes on verses 4 to 4, \"In this there was an important difference between...\": the brief had reached about 690 words",
+   "Barnes on verses 6 to 6, \"Tanneries are erected on the margin of streams,...\": the brief had reached about 690 words",
+   "Barnes on verses 7 to 7, \"Few men have more influence; and in this...\": the brief had reached about 690 words",
+   "Barnes on verses 9 to 9, \"The Jews had two stated seasons of prayer--morning...\": on or next to the verses of a chosen Clarke note",
+   "Barnes on verses 10 to 10, \"From the connexion, where it is said that...\": on or next to the verses of a chosen Clarke note",
+   "Barnes on verses 11 to 11, \"The sacred writer does not say that Peter...\": the brief had reached about 690 words",
+   "Barnes on verses 12 to 12, \"Its descending from heaven may have been an...\": the brief had reached about 690 words",
+   "Barnes on verses 14 to 14, \"Between that law, and the command which he...\": on or next to the verses of a chosen Barnes note",
+   "Barnes on verses 17 to 17, \"We should observe then the events of God's...\": the brief had reached about 690 words",
+   "Barnes on verses 28 to 28, \"The gospel was to be preached to all;...\": on or next to the verses of a chosen JFB note",
+   "Barnes on verses 34 to 34, \"The Jews supposed that they were peculiarly favoured...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 35 to 35, \"The sense is, that he now perceived that...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 36 to 36, \"I understand the first term \"word\" to be...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 37 to 37, \"There was, therefore, the more probability that Cornelius...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 38 to 38, \"The act of anointing the kings and priests...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 44 to 44, \"By this God showed that the Gentiles were...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 47 to 47, \"Is it not clear, therefore, that they are...\": on or next to the verses of a chosen Clarke note",
+   "Barnes on verses 48 to 48, \"Why Peter did not himself baptize them is...\": on or next to the verses of a chosen Clarke note"
+  ]
+ },
+ "sentences_refused": {
+  "quotes Scripture": 71,
+  "points at text the listener cannot hear": 12,
+  "reference or number": 319,
+  "fragment": 34,
+  "bracketed citation": 11,
+  "outline numbering": 15,
+  "polemic against a named group": 2,
+  "Greek, Hebrew or Latin": 25
+ },
+ "typo_fixes": [
+  "Acts 10:34: \"He does God esteem a Jew\" to \"Neither does God esteem a Jew\", not read out. GUESS: the next clause begins \"nor does he detest\", but no print edition was checked. biblehub shows the same text. Needs a printed copy and an upstream fix."
+ ],
+ "pause_table_seconds": {
+  "between turns": 0.35,
+  "after a verse is read": 0.7,
+  "between moves": 1.0,
+  "before a new BSB section": 1.8,
+  "before a recall answer": 3.0
+ },
+ "scripture": {
+  "spoken_words_differ": [],
+  "verses_checked": 6,
+  "wrong": [],
+  "spoken_form_differs": [],
+  "verbatim_percent": 100.0
+ },
+ "commentary_modules": [
+  "Clarke",
+  "Barnes",
+  "JFB",
+  "MHCC"
+ ],
+ "repetition": {
+  "shared_4grams_with_other_chapters": 0.116,
+  "authored_shared_4grams_with_other_chapters": 0.335
+ }
+}
