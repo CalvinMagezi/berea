@@ -194,6 +194,7 @@ prefaces and chapter outlines that Keil and Delitzsch, Clarke and Barnes keep be
 first verse heading become introductions instead of verse comments. Spurgeon's Treasury of
 David, which holds a whole psalm at its first verse, is split at its "Verse N" paragraphs. After a build, publish the `.gz` files
 to the `commentary-1` release and copy the pins from `manifest.json` into `lib/commentary_packs.dart`.
+The Data packs workflow checks those releases against the pins (see `docs/releasing.md`).
 
 Copyrighted translations such as the NIV and NLT are not bundled. Import one you own through
 Settings from CSV (`Book,Chapter,Verse,Text`), USFM, OSIS, Zefania XML or a zip of those.
@@ -261,7 +262,7 @@ Android release signing reads `android/key.properties`; see `android/key.propert
 Each app release also carries the APK as `berea-android-arm64.apk` and the Mac app as
 `berea-macos.zip`, which links through `releases/latest/download/` always find, so publish app
 releases with `--latest` and data releases (such as `lexicon-1` and `commentary-1`) with
-`--latest=false`.
+`--latest=false`. The topics pack is published by CI when its pin is merged: no command to run.
 
 ## Project layout
 
