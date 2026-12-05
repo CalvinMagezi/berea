@@ -1007,7 +1007,7 @@ class BibleDb {
         tokens.length == 1 ? 'Other forms of the word' : 'Has "$word", without the other words',
         _matchIds('"$word"', translation),
       );
-      if (tokens.length == 1) groups.addAll(_glossedGroups(word, translation));
+      if (tokens.length == 1) groups.addAll(_glossedGroups(word, translation, scope));
       return groups;
     }
     final perTerm = [for (final t in content) _matchIds('"$t"', translation).toSet()];
@@ -1132,7 +1132,7 @@ class BibleDb {
 
   /// One group for every Hebrew or Greek word STEPBible's tagging glosses with [word], most
   /// often first, each listing the verses that use it. None is picked over another.
-  List<SearchGroup> _glossedGroups(String word, String translation) {
+  List<SearchGroup> _glossedGroups(String word, String translation, BookScope scope) {
     if (!_hasGlossIndex || !RegExp(r'^[a-z]+$').hasMatch(word)) return const [];
     // "thee" stems to "the", which STEPBible's tagging glosses on thousands of unrelated words.
     final stem = wordStem(word);
@@ -1147,7 +1147,7 @@ class BibleDb {
     try {
       return [
         for (final t in tagged)
-          ?_glossedGroup(t['strongs'] as String, t['n'] as int, word, translation, lookup),
+          ?_glossedGroup(t['strongs'] as String, t['n'] as int, word, translation, lookup, scope),
       ];
     } finally {
       lookup.dispose();
@@ -1160,9 +1160,10 @@ class BibleDb {
     String word,
     String translation,
     PreparedStatement lookup,
+    BookScope scope,
   ) {
     final refs = db.select(
-      'SELECT book, chapter, verse FROM word_index WHERE strongs = ? '
+      'SELECT book, chapter, verse FROM word_index WHERE strongs = ?${scope.sqlAnd('book')} '
       'GROUP BY book, chapter, verse',
       [strongsBase(code)],
     );
