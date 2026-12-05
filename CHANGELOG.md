@@ -1,7 +1,12 @@
 # Changelog
 
-## 0.9.3
+## 0.9.4
 
+(0.9.3 was built but never published, so everything in it is here.)
+
+- **Fixed: word studies ignored the book you picked.** With a book chosen in Search, the verses
+  listed under a Hebrew or Greek word still came from the whole Bible. They now come from the book
+  you chose.
 - **Words in a book.** Type a book in Search ("Romans") and a "Words in Romans" row opens the
   Hebrew or Greek words the book uses at least twice, most used first, and the words no other book
   uses. Each shows its gloss, Strong's number, its uses and verses in the book, and its count in the

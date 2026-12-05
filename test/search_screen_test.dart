@@ -17,7 +17,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'support/bible.dart';
 
-const _phone = Size(600, 1000);
+// Tall, because the list builds lazily and the full Bible has more lines above the ones asserted.
+const _phone = Size(600, 5000);
 const _afterDelay = Duration(milliseconds: 400);
 const _searchWait = Duration(seconds: 3);
 
@@ -564,6 +565,10 @@ void main() {
     tester,
   ) async {
     final state = (await tester.runAsync(open))!;
+    // The full database has word studies for "grace" that are listed even where they are not used;
+    // this test is about a scope with nothing at all.
+    state.db.db.execute('DELETE FROM words');
+    state.db.db.execute('DELETE FROM lexicon');
     await search(tester, state, 'grace');
     await tester.tap(find.widgetWithText(ChoiceChip, 'Book'));
     await tester.pumpAndSettle();
