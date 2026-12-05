@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.9.3
 
+- **Words in a book.** Type a book in Search ("Romans") and a "Words in Romans" row opens the
+  Hebrew or Greek words the book uses at least twice, most used first, and the words no other book
+  uses. Each shows its gloss, Strong's number, its uses and verses in the book, and its count in the
+  Testament, and a word opens the word study on that book. Function words are left out, and the
+  screen says so. Counts only, no scoring.
 - **Topics by verse.** Search a verse, such as John 3:16, and a Topics group lists the topics in
   Nave's Topical Bible and Torrey's New Topical Textbook that cite it, the verse itself before
   those that cite only its chapter, each with the author's own words for the line. Open a topic and
