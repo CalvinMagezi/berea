@@ -104,7 +104,7 @@ void main() {
       final size = tester.getSize(action(a));
       expect(size.width >= 48 && size.height >= 48, isTrue, reason: '$a is a 48 px target');
     }
-    for (final a in ['Words', 'Commentary']) {
+    for (final a in ['Words', 'Commentary', 'Explain']) {
       final size = tester.getSize(action(a));
       expect(size.width >= 48 && size.height >= 48, isTrue, reason: '$a is a 48 px target');
     }
@@ -256,10 +256,10 @@ void main() {
     expect(find.text('Greek'), findsNothing);
   });
 
-  testWidgets('the Mac toolbar has Pray beside Words and Commentary', (tester) async {
+  testWidgets('the Mac toolbar has Pray beside Words, Commentary and Explain', (tester) async {
     await pumpSelected(tester, _mac, [1]);
     expect(tester.takeException(), isNull);
-    final names = ['Highlight', 'Note', 'Pray', 'Words', 'Commentary', 'More'];
+    final names = ['Highlight', 'Note', 'Pray', 'Words', 'Commentary', 'Explain', 'More'];
     final xs = [for (final a in names) tester.getCenter(action(a)).dx];
     expect(xs, [...xs]..sort());
     final bar = tester.getRect(find.byType(SelectionBar));

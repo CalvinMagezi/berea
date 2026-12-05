@@ -31,6 +31,7 @@ void main() {
               onPray: () {},
               onWords: () => opened.add('Words'),
               onCommentary: () => opened.add('Commentary'),
+              onExplain: () => opened.add('Explain'),
               onThisVerse: () {},
               onStudyPage: () {},
               onCopy: () {},
@@ -47,16 +48,17 @@ void main() {
   Finder label(String text) => find.widgetWithText(FilledButton, text);
 
   testWidgets(
-    'a phone card puts Words and Commentary in reach, not under More',
+    'a phone card puts Words, Commentary and Explain in reach, not under More',
     (tester) async {
       final opened = await pump(tester, wide: false);
-      for (final name in ['Words', 'Commentary']) {
+      for (final name in ['Words', 'Commentary', 'Explain']) {
         final size = tester.getSize(label(name));
         expect(size.height >= 48, isTrue, reason: '$name is a 48 px target');
       }
       await tester.tap(label('Words'));
       await tester.tap(label('Commentary'));
-      expect(opened, ['Words', 'Commentary']);
+      await tester.tap(label('Explain'));
+      expect(opened, ['Words', 'Commentary', 'Explain']);
 
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
@@ -69,6 +71,7 @@ void main() {
         reason: 'only the button, not a menu row',
       );
       expect(find.text('Commentary'), findsOneWidget);
+      expect(find.text('Explain'), findsOneWidget);
     },
   );
 
@@ -100,6 +103,7 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
     expect(find.bySemanticsLabel('Words'), findsOneWidget);
     expect(find.bySemanticsLabel('Commentary'), findsOneWidget);
+    expect(find.bySemanticsLabel('Explain'), findsOneWidget);
     expect(find.text(wordPressHint), findsNothing);
   });
 }

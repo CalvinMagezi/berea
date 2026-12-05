@@ -25,6 +25,15 @@
   more" reads the next 100, until every verse is listed. The header says how many are shown.
 - **The Settings button is a gear.** It was a sliders icon, which looks like search filters; the
   filters are now the scope row under the search box.
+- **Explain, on a selected verse.** Beside Words and Commentary there is now Explain. It shows the
+  verse's names and titles ("Philip", "the Seven") and its other words as choices, or you type any
+  words, and it lists where your commentaries print them: the sentences on this verse, on the
+  verses beside it, and elsewhere in the book (or the Bible), each with the work and author, the
+  exact phrase marked, and every printed reference a tap from the Bible. Below those are the earlier
+  verses that have the exact words, with the strip and scope you know from Search, the lines of
+  Nave and Torrey filed under the phrase itself (for "the Seven" at Acts 21:8, Nave's Deacon line),
+  and the topics of Nave and Torrey that cite the verse. Every list says the rule that found it. Nothing is
+  written for you: if no commentary has a sentence with your words, it says so. No download.
 - For developers: `BookScope` and `BookScopeBar` are the shared control for narrowing to a
   testament or a book, which the key words of a book will use.
 
