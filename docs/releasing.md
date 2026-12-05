@@ -96,6 +96,38 @@ The workflow publishes with its own `GITHUB_TOKEN`, so the tag it creates starts
 workflow, which is what keeps one merge from releasing twice. Do not switch it to a personal access
 token without removing the tag trigger: a token's tag push would start a second run.
 
+## Data packs (topics, lexicon, commentary)
+
+The optional downloads are data-only releases, each pinned in the app by tag and SHA-256:
+`lexicon-1`, `lexicon-2`, `topics-N` in `lib/app_state.dart` and `commentary-1` in
+`lib/commentary_packs.dart`. Nobody publishes them by hand. The **Data packs** workflow
+(`.github/workflows/data-packs.yml`, script `tool/data_packs.py`) makes GitHub agree with those pins:
+
+1. A change to a pin (a new tag and hash in `lib/app_state.dart`) is a pull request like any other.
+   Its Data packs run builds the pack, checks the bytes are the pinned SHA-256 and publishes
+   nothing. A wrong pin fails here, before the merge, and the run prints the hash CI built.
+2. Merging to `main` runs it again. A tag with no release gets one: built, checked against the pin,
+   made as a draft, checked against GitHub's own SHA-256 of the file, published as a data release
+   (never "latest", so `releases/latest` stays the app), and downloaded the way the app does. A tag
+   that is already published with the pinned bytes is left alone, so re-running changes nothing.
+3. A published pack is never overwritten. If its bytes differ from the pin the run fails and says
+   so; publish the new file under a new tag (`topics-3`) and point the app at that.
+
+Ordering: until the merge's run finishes (minutes), `main` names a pack that is not there yet. No
+phone sees that, because phones get pins only from an app release, and the Release workflow runs
+`tool/data_packs.py status --require-published` first and stops if a pin is unpublished. If that
+stops a release, wait for the Data packs run on `main` to go green and re-run the release.
+
+CI can build the topics pack (`bin/build_topics_pack.dart`, which reads the full Bible database CI
+builds with `bin/build_db.dart`). The lexicon packs and the commentary packs are checked but not
+rebuilt: the lexicon builds read an upstream branch that moves, and the commentary packs are eight
+files built together. To add a pack, build it once, publish it to a data release by hand
+(`--latest=false`), and put its pin in the app; from then on this workflow guards it. Teaching CI to
+build it is a `BUILDERS` entry in `tool/data_packs.py`.
+
+If a run fails, a "Data pack publish failed" issue is opened with its link. Re-run failed jobs, or
+Run workflow on `main`; a half-made draft is removed by the next run.
+
 ## Checking a download by hand
 
 ```bash

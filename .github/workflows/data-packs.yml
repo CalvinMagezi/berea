@@ -1,0 +1,109 @@
+name: Data packs
+
+# Publishes the optional downloads the app pins by release tag and SHA-256 (the topics pack, the
+# lexicon packs, the commentary packs), so nobody runs `gh release create` by hand.
+#
+# The pins are in lib/app_state.dart and lib/commentary_packs.dart. When a merge to main points one
+# at a tag that has no release yet (topics-2, say), this builds the pack, checks that the bytes
+# are the pinned SHA-256, publishes the data release (never "latest", so releases/latest stays the
+# app), waits for GitHub's own SHA-256 of the file, and downloads it the way the app does. A tag
+# that is already published with the pinned bytes is left alone, so a re-run changes nothing.
+#
+# On a pull request it publishes nothing. It does the same build and the same hash check, so a
+# wrong pin fails the pull request instead of main, and says which packs the merge will publish.
+# Nothing a person's phone runs points at a new pin until an app release, and the Release workflow
+# refuses to build an app whose pins are not published, so the minutes between a merge and the
+# pack being published cannot reach anyone.
+#
+# Run it from the Actions tab (or the GitHub mobile app) to retry after a failure. See
+# docs/releasing.md, "Data packs".
+on:
+  push:
+    branches: [main]
+    paths:
+      - lib/app_state.dart
+      - lib/commentary_packs.dart
+      - packages/harness/**
+      - tool/data_packs.py
+      - .github/workflows/data-packs.yml
+  pull_request:
+    paths:
+      - lib/app_state.dart
+      - lib/commentary_packs.dart
+      - packages/harness/**
+      - tool/data_packs.py
+      - .github/workflows/data-packs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: data-packs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Fails when a published pack is not the pinned file (packs are never overwritten).
+      - name: What is published
+        id: status
+        run: python3 tool/data_packs.py status
+
+      # Only a pack that is not published yet needs the Bible database (the topics pack reads the
+      # KJV text from it), so a run with nothing to publish stops after the step above.
+      - if: steps.status.outputs.missing != ''
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - if: steps.status.outputs.missing != ''
+        run: sudo apt-get install -y libsqlite3-dev
+      - if: steps.status.outputs.missing != ''
+        name: Build the Bible database
+        run: |
+          dart pub get
+          dart run bin/build_db.dart
+        working-directory: packages/harness
+
+      - if: steps.status.outputs.missing != ''
+        name: Build the missing packs and check their SHA-256 against the pins
+        run: python3 tool/data_packs.py build
+
+      - if: ${{ always() && steps.status.outputs.missing != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-packs
+          path: build/data-packs
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - if: ${{ steps.status.outputs.missing != '' && github.event_name != 'pull_request' }}
+        name: Publish them
+        run: python3 tool/data_packs.py publish
+
+      - if: ${{ steps.status.outputs.missing != '' && github.event_name == 'pull_request' }}
+        run: echo "::notice::Merging this publishes ${{ steps.status.outputs.missing }} from CI."
+
+      # A failure on main would otherwise be seen only on the Actions tab.
+      - if: ${{ failure() && github.event_name != 'pull_request' }}
+        name: Open an issue
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Data pack publish failed"
+          body="Publishing the data packs the app pins failed. Run: $RUN_URL
+
+          Nothing is published until its SHA-256 is checked, so a failure leaves at most a draft release, which the next run removes. A download or rate-limit failure: press Re-run failed jobs. A build whose SHA-256 is not the pin: the run says the hash CI got; if that build is right, set the pin in lib/app_state.dart to it in a pull request. See docs/releasing.md, Data packs. Close this issue when the pack is out."
+          n="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq ".[] | select(.title == \"$title\" and (.pull_request | not)) | .number" | sed -n 1p)"
+          if [[ -n "$n" ]]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$n/comments" -f body="$body"
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body"
+          fi
