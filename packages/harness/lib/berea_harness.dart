@@ -5,6 +5,9 @@ export 'src/catena.dart';
 export 'src/citation_guard.dart';
 export 'src/commentary.dart';
 export 'src/csv.dart';
+export 'src/explain.dart';
+export 'src/explain_aliases.dart'
+    show AliasTarget, ExplainAlias, explainAliases;
 export 'src/importers.dart';
 export 'src/notebook_text.dart';
 export 'src/ref_parser.dart';
