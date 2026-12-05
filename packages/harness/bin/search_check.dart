@@ -93,22 +93,43 @@ void main(List<String> args) {
   stdout.writeln('vocabulary: ${vocabulary.length} distinct words, $misses sampled words with no result');
 
   final timed = [for (final c in cases.take(_timedQueries)) c.query];
-  final millis = <int>[];
-  for (final q in timed) {
-    final watch = Stopwatch()..start();
-    db.searchVerses(q);
-    millis.add(watch.elapsedMilliseconds);
+  String percentiles(List<int> millis) {
+    millis.sort();
+    return 'p50 ${millis[millis.length ~/ 2]} ms, '
+        'p95 ${millis[(millis.length * 95) ~/ 100]} ms over ${millis.length} searches';
   }
-  millis.sort();
+
+  List<int> timeEach(void Function(String q) run) => [
+    for (final q in timed)
+      (() {
+        final watch = Stopwatch()..start();
+        run(q);
+        return watch.elapsedMilliseconds;
+      })(),
+  ];
+
+  stdout.writeln('time per search: ${percentiles(timeEach(db.searchVerses))}');
+  // The strip counts every verse found and a scope narrows the list, so both cost something the
+  // plain search did not; the numbers are here to be compared with the line above.
   stdout.writeln(
-    'time per search: p50 ${millis[millis.length ~/ 2]} ms, '
-    'p95 ${millis[(millis.length * 95) ~/ 100]} ms over ${millis.length} searches',
+    'time per search in the New Testament: '
+    '${percentiles(timeEach((q) => db.searchVerses(q, scope: const BookScope.newTestament())))}',
   );
+  stdout.writeln(
+    'time per search in one book (Romans): '
+    '${percentiles(timeEach((q) => db.searchVerses(q, scope: const BookScope.book(45))))}',
+  );
+  stdout.writeln('time to count each translation: ${percentiles(timeEach(db.exactCounts))}');
 
   for (final q in _commonQueries) {
     final watch = Stopwatch()..start();
     db.searchVerses(q);
-    stdout.writeln('common query "$q": ${watch.elapsedMilliseconds} ms');
+    final plain = watch.elapsedMilliseconds;
+    watch
+      ..reset()
+      ..start();
+    db.searchVerses(q, scope: const BookScope.newTestament());
+    stdout.writeln('common query "$q": $plain ms, in the New Testament ${watch.elapsedMilliseconds} ms');
   }
 
   final pass = 100 * newTen / n >= _targetTopTen && 100 * newFirst / n >= _targetFirst && misses == 0;

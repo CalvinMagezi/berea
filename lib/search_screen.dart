@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:berea_harness/berea_harness.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'book_scope_bar.dart';
+import 'book_words_screen.dart';
 import 'commentary_sheet.dart';
 import 'extras_hint.dart';
 import 'settings_sheet.dart';
@@ -11,6 +14,7 @@ import 'theme.dart';
 import 'topic_screen.dart';
 import 'word_study_screen.dart';
 
+/// Verses a group lists at first, and each time "Show more" is tapped.
 const searchResultLimit = 100;
 const _minQueryLength = 2;
 // Long enough that typing a word does not search each letter, short enough to feel immediate.
@@ -58,6 +62,23 @@ class _SearchScreenState extends State<SearchScreen> {
   final _focus = FocusNode();
   var _kind = _Kind.all;
 
+  /// The books the search is narrowed to, the translation the reader picked here (null: the one
+  /// set for reading), and the one commentary work (null: all of them). None is remembered once
+  /// the box is empty again; Berea keeps no search history.
+  var _scope = const BookScope.whole();
+  String? _pickedTranslation;
+  String? _work;
+
+  /// Verses that hold the words, by book, and the translation they are counted in.
+  var _byBook = const <int, int>{};
+  var _matchedAnywhere = false;
+
+  /// Verses with the exact words in each translation, within the scope.
+  var _counts = const <String, int>{};
+
+  /// Verses read after the first page of a group, by the group's label.
+  final _more = <String, List<Verse>>{};
+
   /// The searches of the current query that have not answered yet.
   final _waiting = <_Kind>{};
   var _verseSearchFailed = false;
@@ -65,6 +86,8 @@ class _SearchScreenState extends State<SearchScreen> {
   Timer? _pending;
 
   bool get _searching => _waiting.isNotEmpty;
+
+  String get _translation => _pickedTranslation ?? widget.state.settings.translation;
 
   /// The query has been searched in full, not just started.
   bool get _searched => _query.length >= _minQueryLength && !_searching && _pending?.isActive != true;
@@ -98,7 +121,12 @@ class _SearchScreenState extends State<SearchScreen> {
       _query = query;
       _waiting.clear();
       _verseSearchFailed = false;
-      if (query.length < _minQueryLength) _clearResults();
+      if (query.length < _minQueryLength) {
+        _clearResults();
+        _scope = const BookScope.whole();
+        _pickedTranslation = null;
+        _work = null;
+      }
     });
     if (query.length >= _minQueryLength) _pending = Timer(_searchDelay, () => _run(query));
   }
@@ -111,6 +139,10 @@ class _SearchScreenState extends State<SearchScreen> {
     _topics = const [];
     _cites = const [];
     _citedVerse = null;
+    _byBook = const {};
+    _matchedAnywhere = false;
+    _counts = const {};
+    _more.clear();
     _kind = _Kind.all;
   }
 
@@ -120,58 +152,134 @@ class _SearchScreenState extends State<SearchScreen> {
     _focus.requestFocus();
   }
 
-  Future<void> _run(String query) async {
+  /// Searches [query]. A new query clears what was shown; [only] runs again just those searches
+  /// after a change of scope, translation or work, and leaves the rest standing until the new
+  /// answer replaces it, so the strip does not blink.
+  Future<void> _run(String query, {Set<_Kind>? only, bool recount = true}) async {
     final request = ++_request;
     final s = widget.state;
+    final scope = _scope;
+    final translation = _translation;
+    // An earlier search still waiting was just superseded, so it runs again with this one.
+    final kinds = only == null
+        ? {_Kind.verses, _Kind.words, _Kind.topics, _Kind.commentary}
+        : {...only, ..._waiting};
     setState(() {
-      _clearResults();
-      _waiting.addAll([_Kind.verses, _Kind.words, _Kind.topics, _Kind.commentary]);
+      if (only == null) _clearResults();
+      _more.clear();
+      if (kinds.contains(_Kind.verses)) _verseSearchFailed = false;
+      _waiting.addAll(kinds);
     });
     await Future.wait([
-      _answer(
-        request,
-        _Kind.verses,
-        () => s.searchVerses(
-          query,
-          translation: s.settings.translation,
-          perGroup: searchResultLimit,
+      if (kinds.contains(_Kind.verses))
+        _answer(
+          request,
+          _Kind.verses,
+          () => s.searchVerses(
+            query,
+            translation: translation,
+            perGroup: searchResultLimit,
+            scope: scope,
+          ),
+          (found) {
+            _groups = found.groups;
+            _spelling = found.spelling;
+            _byBook = found.byBook;
+            _matchedAnywhere = found.matchedAnywhere;
+          },
+          failed: () => _verseSearchFailed = true,
         ),
-        (found) {
-          _groups = found.groups;
-          _spelling = found.spelling;
-        },
-        failed: () => _verseSearchFailed = true,
-      ),
-      _answer(
-        request,
-        _Kind.words,
-        () => s.searchWords(query, limit: _wordsListed),
-        (found) => _words = found,
-      ),
-      _answer(
-        request,
-        _Kind.topics,
-        () async {
-          final verse = _singleVerse(query);
-          return (
-            s.db.searchTopics(query, limit: _topicsListed),
-            verse,
-            verse == null ? const <TopicCite>[] : s.db.topicsCiting(verse.book.id, verse.chapter, verse.verseStart!),
-          );
-        },
-        (found) {
-          _topics = found.$1;
-          _citedVerse = found.$2;
-          _cites = found.$3;
-        },
-      ),
-      _answer(
-        request,
-        _Kind.commentary,
-        () => s.searchCommentary(query, perModule: _commentsPerWork),
-        (found) => _commentary = found,
-      ),
+      if (kinds.contains(_Kind.words))
+        _answer(
+          request,
+          _Kind.words,
+          () => s.searchWords(query, limit: _wordsListed, scope: scope),
+          (found) => _words = found,
+        ),
+      if (kinds.contains(_Kind.topics))
+        _answer(
+          request,
+          _Kind.topics,
+          () async {
+            final verse = _singleVerse(query);
+            return (
+              s.db.searchTopics(query, limit: _topicsListed),
+              verse,
+              verse == null
+                  ? const <TopicCite>[]
+                  : s.db.topicsCiting(verse.book.id, verse.chapter, verse.verseStart!),
+            );
+          },
+          (found) {
+            _topics = found.$1;
+            _citedVerse = found.$2;
+            _cites = found.$3;
+          },
+        ),
+      if (kinds.contains(_Kind.commentary))
+        _answer(
+          request,
+          _Kind.commentary,
+          () => s.searchCommentary(
+            query,
+            perModule: _commentsPerWork,
+            scope: scope,
+            works: _work == null ? null : {_work!},
+          ),
+          (found) => _commentary = found,
+        ),
+      if (recount && kinds.contains(_Kind.verses)) _countTranslations(request, query, scope),
     ]);
+  }
+
+  /// How many verses have the exact words in each translation. It is not one of the results the
+  /// bar waits for; the counts appear when they are ready, and a failure leaves them out.
+  Future<void> _countTranslations(int request, String query, BookScope scope) async {
+    Map<String, int>? found;
+    try {
+      found = await widget.state.searchCounts(query, scope: scope);
+    } on Object catch (e) {
+      debugPrint('Counting the translations failed: $e');
+    }
+    if (!mounted || request != _request || found == null) return;
+    setState(() => _counts = found!);
+  }
+
+  /// Runs again the searches a changed choice touches. A query still being typed has not run at
+  /// all yet, so it runs in full.
+  void _rerun(Set<_Kind> only, {bool recount = true}) {
+    if (_query.length < _minQueryLength) return;
+    final typing = _pending?.isActive == true;
+    _pending?.cancel();
+    _run(_query, only: typing ? null : only, recount: recount);
+  }
+
+  /// Narrows to [scope], or widens, and searches again.
+  void _setScope(BookScope scope) {
+    if (scope == _scope) return;
+    setState(() => _scope = scope);
+    _rerun({_Kind.verses, _Kind.words, _Kind.commentary});
+  }
+
+  void _setTranslation(String code) {
+    if (code == _translation) return;
+    setState(() => _pickedTranslation = code);
+    _rerun({_Kind.verses}, recount: false);
+  }
+
+  void _setWork(String? id) {
+    if (id == _work) return;
+    setState(() => _work = id);
+    _rerun({_Kind.commentary});
+  }
+
+  /// Reads the next page of a group's verses, the ones its [SearchGroup.ids] name.
+  void _showMore(SearchGroup group) {
+    final have = group.verses.length + (_more[group.label]?.length ?? 0);
+    if (have >= group.ids.length) return;
+    final next = group.ids.sublist(have, min(have + searchResultLimit, group.ids.length));
+    final verses = widget.state.db.versesByIds(next);
+    setState(() => _more[group.label] = [...?_more[group.label], ...verses]);
   }
 
   /// Shows one search's answer as it lands, unless a newer keystroke owns the screen. The searches
@@ -228,6 +336,15 @@ class _SearchScreenState extends State<SearchScreen> {
     widget.state.openInReader(ref);
   }
 
+  /// The books the typed references name, once each, that have Hebrew or Greek words to list.
+  List<Book> _booksOf(List<Ref> refs) {
+    final seen = <int>{};
+    return [
+      for (final r in refs)
+        if (seen.add(r.book.id) && widget.state.db.hasBookWords(r.book)) r.book,
+    ];
+  }
+
   /// How many of each kind there are, for the chips.
   int _count(_Kind kind) => switch (kind) {
     _Kind.all => 0,
@@ -247,6 +364,19 @@ class _SearchScreenState extends State<SearchScreen> {
     return v == null || (r.verseEnd != null && r.verseEnd != v) ? null : r;
   }
 
+  /// The strip counts comments when the Commentary chip is on, or when no verse has the words
+  /// and the commentaries do; otherwise verses.
+  bool get _stripIsComments =>
+      _kind == _Kind.commentary ||
+      (_kind != _Kind.verses && _byBook.isEmpty && _commentary.byBook.isNotEmpty);
+
+  Map<int, int> get _stripCounts => _stripIsComments ? _commentary.byBook : _byBook;
+
+  /// The scope shows once there is something to scope, and stays while it narrows to nothing, so
+  /// the way back out is in view.
+  bool get _showScope =>
+      _query.length >= _minQueryLength && (!_scope.isWhole || _stripCounts.isNotEmpty);
+
   bool get _deepFirst =>
       RegExp(r'[\p{L}\p{N}]+', unicode: true).allMatches(_query).length <= _deepFirstWords;
 
@@ -254,9 +384,10 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final s = widget.state;
     final scheme = Theme.of(context).colorScheme;
-    final translation = s.settings.translation;
+    final translation = _translation;
     final refs = RefParser.parse(_query);
-    final kinds = [for (final k in _Kind.values.skip(1)) if (_count(k) > 0) k];
+    // The kind on show keeps its chip even when the scope leaves none of it, so it can be left.
+    final kinds = [for (final k in _Kind.values.skip(1)) if (_count(k) > 0 || k == _kind) k];
     return Scaffold(
       appBar: AppBar(
         // A phone has no sidebar, so Settings is here, as in the other places.
@@ -292,6 +423,20 @@ class _SearchScreenState extends State<SearchScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
               if (_searching) const LinearProgressIndicator(),
+              if (_showScope)
+                BookScopeBar(
+                  scope: _scope,
+                  onChanged: _setScope,
+                  counts: _stripCounts,
+                  noun: _stripIsComments ? 'comment' : 'verse',
+                ),
+              if (_counts.length > 1 && (_kind == _Kind.all || _kind == _Kind.verses))
+                _TranslationChips(
+                  counts: _counts,
+                  selected: translation,
+                  scope: _scope,
+                  onSelected: _setTranslation,
+                ),
               if (kinds.length > 1)
                 _KindChips(
                   kinds: kinds,
@@ -304,6 +449,19 @@ class _SearchScreenState extends State<SearchScreen> {
                   leading: Icon(Icons.arrow_forward, color: scheme.primary),
                   title: Text('Go to ${r.label}'),
                   onTap: () => _openVerse(r),
+                ),
+              for (final b in _booksOf(refs))
+                ListTile(
+                  leading: Icon(Icons.translate, color: scheme.primary),
+                  title: Text('Words in ${b.name}'),
+                  subtitle: Text(
+                    'The Hebrew or Greek words ${b.name} uses most, and the ones only it uses',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                  onTap: () {
+                    _release();
+                    showBookWords(context, s, b);
+                  },
                 ),
               if (_verseSearchFailed)
                 Padding(
@@ -335,12 +493,17 @@ class _SearchScreenState extends State<SearchScreen> {
     final nothing =
         _groups.isEmpty && _words.isEmpty && _topics.isEmpty && _cites.isEmpty && _commentary.hits.isEmpty;
     if (_searched && !_verseSearchFailed && nothing && _spelling == null && !hasRefs) {
+      // Nothing in the scope is not the same as nothing in the Bible; the strip shows where it is.
+      final elsewhere = !_scope.isWhole && (_matchedAnywhere || _commentary.byBook.isNotEmpty);
       return [
         Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
             searchIsTooCommon(_query)
                 ? '"$_query" is in too many verses to list. Add another word.'
+                : elsewhere
+                ? 'Nothing in ${_scope.label} has those words. Pick another book above, or the '
+                      'whole Bible.'
                 : 'No verse in the $translation has those words.',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
@@ -386,9 +549,21 @@ class _SearchScreenState extends State<SearchScreen> {
             },
           ),
       ],
+      if (_searched && _groups.isEmpty && _spelling == null && _byBook.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+          child: Text(
+            'No verse in the $translation has those words in ${_scope.label}.',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+        ),
       for (final g in _groups) ...[
-        _GroupHeader(group: g),
-        for (final v in g.verses)
+        _GroupHeader(
+          group: g,
+          shown: g.verses.length + (_more[g.label]?.length ?? 0),
+          scope: _scope,
+        ),
+        for (final v in [...g.verses, ...?_more[g.label]])
           ListTile(
             title: Text(
               v.label,
@@ -396,6 +571,12 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             subtitle: Text(v.text, style: scriptureStyle(context).copyWith(fontSize: 15)),
             onTap: () => _openVerse(Ref(v.book, v.chapter, v.verse)),
+          ),
+        if (g.verses.length + (_more[g.label]?.length ?? 0) < g.ids.length)
+          _ShowAll(
+            'Show ${min(searchResultLimit, g.ids.length - g.verses.length - (_more[g.label]?.length ?? 0))} more '
+            '· ${_n(g.ids.length - g.verses.length - (_more[g.label]?.length ?? 0))} not yet shown',
+            () => _showMore(g),
           ),
       ],
     ];
@@ -414,6 +595,7 @@ class _SearchScreenState extends State<SearchScreen> {
       for (final w in shown)
         _WordTile(
           match: w,
+          scope: _scope,
           onTap: () {
             _release();
             showWordStudyOf(context, widget.state, w.code, english: w.term.isEmpty ? null : w.term);
@@ -528,9 +710,65 @@ class _SearchScreenState extends State<SearchScreen> {
     ];
   }
 
+  /// One chip for each work that has a comment on the words in the scope, and one for all.
+  List<Widget> _workChips(Map<String, CommentaryModule> modules) {
+    final byWork = _commentary.byWork;
+    if (byWork.length < 2 && _work == null) return const [];
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: Text('All works ${_n(byWork.values.fold(0, (a, b) => a + b))}'),
+              selected: _work == null,
+              showCheckmark: false,
+              onSelected: (_) => _setWork(null),
+            ),
+            for (final m in modules.values)
+              if (byWork.containsKey(m.id) || m.id == _work)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
+                  child: ChoiceChip(
+                    label: Text(
+                      '${m.title} ${_n(byWork[m.id] ?? 0)}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    selected: _work == m.id,
+                    showCheckmark: false,
+                    onSelected: (_) => _setWork(_work == m.id ? null : m.id),
+                  ),
+                ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   List<Widget> _commentarySection(BuildContext context) {
     final s = widget.state;
     if (!_searched && _commentary.hits.isEmpty) return const [];
+    final modules = {for (final m in s.commentary.library.modules()) m.id: m};
+    final chips = _kind == _Kind.commentary || _work != null
+        ? _workChips(modules)
+        : const <Widget>[];
+    final narrowed = _work != null || !_scope.isWhole;
+    if (_commentary.hits.isEmpty && _searched && narrowed && hasCommentary(s) &&
+        (_commentary.byWork.isNotEmpty || _commentary.byBook.isNotEmpty)) {
+      return [
+        const _Header('Commentary'),
+        ...chips,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Text(
+            'No comment${_work == null ? '' : ' in ${modules[_work]?.title ?? _work}'} has those '
+            'words${_scope.isWhole ? '' : ' in ${_scope.label}'}.',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ),
+      ];
+    }
     if (_commentary.hits.isEmpty) {
       // Nothing found is one thing to say, nothing installed another; and a long query that is
       // most likely a verse being recalled is not the moment to offer a download.
@@ -549,7 +787,6 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ];
     }
-    final modules = {for (final m in s.commentary.library.modules()) m.id: m};
     final byWork = <String, List<CommentaryHit>>{};
     for (final h in _commentary.hits) {
       byWork.putIfAbsent(h.module, () => []).add(h);
@@ -558,9 +795,11 @@ class _SearchScreenState extends State<SearchScreen> {
     final works = byWork.length;
     return [
       _Header(
-        'Commentary · ${_plural(_commentary.total, 'comment')} in ${_plural(works, 'work')}, '
+        '${_scope.isWhole ? 'Commentary' : 'Commentary on ${_scope.label}'} · '
+        '${_plural(_commentary.total, 'comment')} in ${_plural(works, 'work')}, '
         'best matches first',
       ),
+      ...chips,
       for (final MapEntry(key: id, value: hits) in byWork.entries) ...[
         if (!preview || works > 1 || hits.length > 1)
           Padding(
@@ -664,15 +903,64 @@ class _Header extends StatelessWidget {
 /// Names how the verses below were found, and how many there are, so the order is checkable.
 class _GroupHeader extends StatelessWidget {
   final SearchGroup group;
-  const _GroupHeader({required this.group});
+
+  /// How many of the group's verses are listed so far.
+  final int shown;
+  final BookScope scope;
+  const _GroupHeader({required this.group, required this.shown, required this.scope});
 
   @override
   Widget build(BuildContext context) {
-    final shown = group.verses.length;
+    final where = scope.isWhole ? '' : ' in ${scope.label}';
     final count = shown < group.total
-        ? '${_n(shown)} of ${_n(group.total)} verses, in Bible order'
-        : '${_n(group.total)} ${group.total == 1 ? 'verse' : 'verses'}, in Bible order';
+        ? '${_n(shown)} of ${_n(group.total)} verses$where, in Bible order'
+        : '${_n(group.total)} ${group.total == 1 ? 'verse' : 'verses'}$where, in Bible order';
     return _Header('${group.label} · $count');
+  }
+}
+
+/// One chip for each translation, with how many verses have the exact words in it; tapping one
+/// searches that translation, here only. Reading keeps the translation set in Settings.
+class _TranslationChips extends StatelessWidget {
+  final Map<String, int> counts;
+  final String selected;
+  final BookScope scope;
+  final ValueChanged<String> onSelected;
+  const _TranslationChips({
+    required this.counts,
+    required this.selected,
+    required this.scope,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Verses with the exact words${scope.isWhole ? '' : ' in ${scope.label}'}, by translation',
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final MapEntry(key: code, value: n) in counts.entries)
+                ChoiceChip(
+                  label: Text('$code ${_n(n)}'),
+                  selected: code == selected,
+                  showCheckmark: false,
+                  onSelected: (_) => onSelected(code),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -735,8 +1023,23 @@ class _KindChips extends StatelessWidget {
 
 class _WordTile extends StatelessWidget {
   final WordMatch match;
+
+  /// The books the counts are of; the whole Bible unless the reader narrowed the search.
+  final BookScope scope;
   final VoidCallback onTap;
-  const _WordTile({required this.match, required this.onTap});
+  const _WordTile({required this.match, required this.scope, required this.onTap});
+
+  String get _usage {
+    if (scope.isWhole) {
+      return match.uses == 0 && match.text != null
+          ? 'not in ${match.text}'
+          : 'used ${_plural(match.uses, 'time')} in ${_plural(match.verses, 'verse')}'
+                '${match.text == null ? '' : ' of ${match.text}'}';
+    }
+    if (match.uses == 0) return 'not used in ${scope.label}';
+    return 'used ${_plural(match.uses, 'time')} in ${_plural(match.verses, 'verse')}'
+        '${match.text == null ? '' : ' of ${match.text}'} in ${scope.label}';
+  }
 
   /// Why the word is listed, in the words of what was done to find it.
   String get _why => switch (match.kind) {
@@ -776,9 +1079,7 @@ class _WordTile extends StatelessWidget {
         children: [
           if (e.gloss.isNotEmpty) Text(e.gloss, style: TextStyle(color: scheme.onSurface)),
           Text(
-            '${match.language} · ${match.code} · '
-            '${match.uses == 0 && match.text != null ? 'not in ${match.text}' : 'used ${_plural(match.uses, 'time')} in ${_plural(match.verses, 'verse')}${match.text == null ? '' : ' of ${match.text}'}'}'
-            ' · $_why',
+            '${match.language} · ${match.code} · $_usage · $_why',
             style: muted,
           ),
         ],

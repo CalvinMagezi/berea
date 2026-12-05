@@ -10,6 +10,23 @@
   come in the topics pack, now about 200 KB larger (4.0 MB), so a pack downloaded before this
   offers an update in Settings, and the first steps offer the topics to a new install, asking
   before it spends mobile data like every other download.
+- **See where a word is, and narrow to it.** A search now shows a strip of 66 bars, one for each
+  book in Bible order, as tall as the number of verses in that book that have the words. Tap a bar,
+  or drag across them, to narrow everything below to that book; tap it again to widen. Above it,
+  Whole Bible, Old Testament, New Testament and Book narrow the same way, and Book lists all 66
+  with their counts. The scope narrows the verses, the counts on the Hebrew and Greek words, and
+  the commentary comments. The counts are exact: verses that have the words, not times the word is
+  used, and the strip says what it counts. No download, and no change to how long a search takes.
+- **Search each translation, and each commentary work.** A line of chips under the strip says how
+  many verses have the exact words in each translation, and a tap searches that one; reading keeps
+  the translation set in Settings. On the Commentary chip, one chip for each work with its count
+  narrows to that work.
+- **A group is no longer cut at 100 verses.** Each group still lists the first 100, and "Show 100
+  more" reads the next 100, until every verse is listed. The header says how many are shown.
+- **The Settings button is a gear.** It was a sliders icon, which looks like search filters; the
+  filters are now the scope row under the search box.
+- For developers: `BookScope` and `BookScopeBar` are the shared control for narrowing to a
+  testament or a book, which the key words of a book will use.
 
 ## 0.9.2
 

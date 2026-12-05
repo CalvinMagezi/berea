@@ -141,6 +141,22 @@ void main() {
     },
   );
 
+  test('a scope counts a word only in those books, and leaves the ranking alone', () {
+    final db = BibleDb(wordFixture());
+    int uses(List<WordMatch> found, String code) => found.firstWhere((m) => m.code == code).uses;
+    final whole = db.searchWords('holy');
+    // hagios is tagged in 1 Corinthians (46), Colossians (51) and Acts (44).
+    expect(uses(whole, 'G0040'), 3);
+    final paul = db.searchWords('holy', scope: const BookScope(45, 57));
+    expect(paul.map((m) => m.code), whole.map((m) => m.code));
+    expect(uses(paul, 'G0040'), 2);
+    expect(paul.firstWhere((m) => m.code == 'G0040').verses, 2);
+    final ot = db.searchWords('holy', scope: const BookScope.oldTestament());
+    expect(uses(ot, 'G0040'), 0);
+    expect(uses(ot, 'H6918'), 2);
+    expect(db.searchWords('G40', scope: const BookScope.book(44)).single.uses, 1);
+  });
+
   test('a Strong\'s number lists that word alone, however it is written', () {
     for (final typed in ['G40', 'g0040', 'G0040G', ' G40 ']) {
       final found = db.searchWords(typed);

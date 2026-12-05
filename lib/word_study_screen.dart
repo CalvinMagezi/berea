@@ -48,10 +48,20 @@ Future<void> showWordStudy(
 
 /// Opens the study of the word with base Strong's number [code], as Search finds it, with no
 /// verse to start from. With [english], the study also lists the other words glossed with it.
-Future<void> showWordStudyOf(BuildContext context, AppState s, String code, {String? english}) {
+///
+/// With [book], the verses listed are that book's, as if the reader had tapped its chip.
+Future<void> showWordStudyOf(
+  BuildContext context,
+  AppState s,
+  String code, {
+  String? english,
+  Book? book,
+}) {
   return Navigator.push(
     context,
-    MaterialPageRoute<void>(builder: (ctx) => _screen(ctx, s, code: code, english: english)),
+    MaterialPageRoute<void>(
+      builder: (ctx) => _screen(ctx, s, code: code, english: english, book: book),
+    ),
   );
 }
 
@@ -64,11 +74,13 @@ WordStudyScreen _screen(
   int occurrence = 0,
   int? wordIndex,
   int? pos,
+  Book? book,
 }) {
   return WordStudyScreen(
     db: s.db,
     ref: ref,
     code: code,
+    book: book,
     english: english,
     occurrence: occurrence,
     wordIndex: wordIndex,
@@ -152,6 +164,10 @@ class WordStudyScreen extends StatefulWidget {
 
   /// The base Strong's number to study, for a study that starts from the word itself.
   final String? code;
+
+  /// The book whose verses the study lists to begin with, for a study opened from a book's words;
+  /// null lists every use. Ignored when the word is not used in that book.
+  final Book? book;
   final String? english;
   final int occurrence;
 
@@ -176,6 +192,7 @@ class WordStudyScreen extends StatefulWidget {
     required this.onOpen,
     this.ref,
     this.code,
+    this.book,
     this.onGetLexicon,
     this.english,
     this.occurrence = 0,
@@ -239,6 +256,12 @@ class _WordStudyScreenState extends State<WordStudyScreen> {
     final english = widget.english;
     if (widget.code != null) {
       _study(widget.code!);
+      final book = widget.book;
+      if (book != null && _books.any((b) => b.$1.id == book.id)) {
+        _book = book;
+        _uses.clear();
+        _loadUses();
+      }
       return;
     }
     if (widget.pos != null) {
