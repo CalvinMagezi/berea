@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 
@@ -10,6 +11,7 @@ import 'importers.dart';
 import 'ref_parser.dart';
 import 'search_text.dart';
 import 'sword.dart';
+import 'topic_web.dart';
 import 'topics.dart';
 import 'word_study.dart';
 
@@ -160,6 +162,22 @@ class TopicMatch {
   final String name;
   final int lines;
   const TopicMatch(this.id, this.work, this.name, this.lines);
+}
+
+/// A topic that cites a verse. [labels] are the author's own words for the lines that cite it,
+/// and [wholeChapter] is true when the only passages that reach the verse name its whole chapter.
+class TopicCite {
+  final TopicMatch topic;
+  final List<String> labels;
+  final bool wholeChapter;
+  const TopicCite(this.topic, this.labels, {required this.wholeChapter});
+}
+
+/// A topic that shares passages with another, and how many verses both cite.
+class RelatedTopic {
+  final TopicMatch topic;
+  final int shared;
+  const RelatedTopic(this.topic, this.shared);
 }
 
 class XRef {
@@ -2078,9 +2096,14 @@ class BibleDb {
   }
 
   bool _hasTopics = false;
+  bool _hasTopicWeb = false;
 
   /// True once the optional topics pack is attached.
   bool get hasTopics => _hasTopics;
+
+  /// True when the attached topics pack has the verse and related-topic indexes. A pack from before
+  /// they were added still searches and reads; it only lacks those two lists.
+  bool get hasTopicWeb => _hasTopicWeb;
 
   /// Attaches the optional topics pack built by `bin/build_topics_pack.dart`: Nave's Topical Bible
   /// and Torrey's New Topical Textbook as lists of passages. False when the file is missing or
@@ -2092,6 +2115,13 @@ class BibleDb {
       db.select('SELECT id, work, name FROM tp.topics LIMIT 1');
       db.select('SELECT topic_id, ord, label, refs FROM tp.topic_lines LIMIT 1');
       _hasTopics = true;
+      try {
+        db.select('SELECT book, chapter, topics FROM tp.topic_chapters LIMIT 1');
+        db.select('SELECT topic_id, related FROM tp.topic_related LIMIT 1');
+        _hasTopicWeb = true;
+      } on SqliteException {
+        _hasTopicWeb = false;
+      }
     } on SqliteException {
       try {
         db.execute('DETACH DATABASE tp');
@@ -2107,6 +2137,100 @@ class BibleDb {
     if (!_hasTopics) return;
     db.execute('DETACH DATABASE tp');
     _hasTopics = false;
+    _hasTopicWeb = false;
+  }
+
+  static const _topicColumns =
+      "t.id, t.work, t.name, (SELECT COUNT(*) FROM tp.topic_lines l WHERE l.topic_id = t.id AND l.refs != '') AS n";
+
+  TopicMatch _topicOf(Row r) =>
+      TopicMatch(r['id'] as int, r['work'] as String, r['name'] as String, r['n'] as int);
+
+  /// The topics of Nave and Torrey that cite [book] [chapter]:[verse], those that name the verse
+  /// itself before those that name only its whole chapter, then by name. Each carries the
+  /// author's own words for the lines that cite it. Empty without a pack that has the index.
+  List<TopicCite> topicsCiting(int book, int chapter, int verse) {
+    if (!_hasTopicWeb) return const [];
+    try {
+      final blob = db.select(
+        'SELECT topics FROM tp.topic_chapters WHERE book = ? AND chapter = ?',
+        [book, chapter],
+      );
+      if (blob.isEmpty) return const [];
+      final ids = decodeIds(blob.first['topics'] as Uint8List);
+      final out = <TopicCite>[];
+      const batch = 300;
+      for (var i = 0; i < ids.length; i += batch) {
+        final part = ids.sublist(i, i + batch > ids.length ? ids.length : i + batch);
+        final marks = List.filled(part.length, '?').join(',');
+        final topics = {
+          for (final r in db.select(
+            'SELECT $_topicColumns FROM tp.topics t WHERE t.id IN ($marks)',
+            part,
+          ))
+            r['id'] as int: _topicOf(r),
+        };
+        final lines = <int, List<Row>>{};
+        for (final r in db.select(
+          'SELECT topic_id, label, refs FROM tp.topic_lines WHERE topic_id IN ($marks) ORDER BY topic_id, ord',
+          part,
+        )) {
+          lines.putIfAbsent(r['topic_id'] as int, () => []).add(r);
+        }
+        for (final id in part) {
+          final topic = topics[id];
+          if (topic == null) continue;
+          final labels = <String>[];
+          var exact = false, any = false;
+          for (final line in lines[id] ?? const <Row>[]) {
+            var hit = false;
+            for (final r in decodeTopicRefs(line['refs'] as String)) {
+              if (r.book != book || !topicRefCovers(r, chapter, verse)) continue;
+              hit = true;
+              if (!topicRefIsWholeChapter(r)) exact = true;
+            }
+            if (!hit) continue;
+            any = true;
+            final label = line['label'] as String;
+            if (label.isNotEmpty && !labels.contains(label)) labels.add(label);
+          }
+          if (any) out.add(TopicCite(topic, labels, wholeChapter: !exact));
+        }
+      }
+      out.sort((a, b) {
+        if (a.wholeChapter != b.wholeChapter) return a.wholeChapter ? 1 : -1;
+        final byName = a.topic.name.toLowerCase().compareTo(b.topic.name.toLowerCase());
+        return byName != 0 ? byName : a.topic.work.compareTo(b.topic.work);
+      });
+      return out;
+    } on SqliteException {
+      return const [];
+    }
+  }
+
+  /// The topics that cite the most of the same verses as topic [id], best first, each with the
+  /// number of verses both cite. Empty without a pack that has the index.
+  List<RelatedTopic> relatedTopics(int id) {
+    if (!_hasTopicWeb) return const [];
+    try {
+      final blob = db.select('SELECT related FROM tp.topic_related WHERE topic_id = ?', [id]);
+      if (blob.isEmpty) return const [];
+      final related = decodeRelated(blob.first['related'] as Uint8List);
+      final marks = List.filled(related.length, '?').join(',');
+      final topics = {
+        for (final r in db.select(
+          'SELECT $_topicColumns FROM tp.topics t WHERE t.id IN ($marks)',
+          [for (final r in related) r.id],
+        ))
+          r['id'] as int: _topicOf(r),
+      };
+      return [
+        for (final r in related)
+          if (topics[r.id] case final topic?) RelatedTopic(topic, r.shared),
+      ];
+    } on SqliteException {
+      return const [];
+    }
   }
 
   /// Topics whose name has every word of [query] at the start of one of its words, the name

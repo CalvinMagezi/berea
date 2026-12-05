@@ -2,6 +2,8 @@ import 'package:berea_harness/berea_harness.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'extras_hint.dart';
+import 'settings_sheet.dart';
 
 /// One topic of Nave's Topical Bible or Torrey's New Topical Textbook: the author's own lines and
 /// the passages after each, every passage a tap from the reader. Berea adds no words of its own.
@@ -25,6 +27,7 @@ class TopicScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final lines = state.db.topicLines(topic.id);
+    final related = state.db.relatedTopics(topic.id);
     final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
     return Scaffold(
       appBar: AppBar(title: Text(topic.name)),
@@ -49,6 +52,34 @@ class TopicScreen extends StatelessWidget {
                 ],
               ),
           ],
+          if (related.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 24, bottom: 4),
+              child: Text('Topics that share its passages', style: Theme.of(context).textTheme.titleSmall),
+            ),
+            Text(
+              'Topics in Nave and Torrey that cite some of the same verses, the largest share '
+              'first. The number is how many verses both cite.',
+              style: muted,
+            ),
+            for (final r in related)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(r.topic.name),
+                subtitle: Text(
+                  '${r.topic.work} · ${r.shared} shared verses',
+                  style: muted,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _openTopic(context, r.topic),
+              ),
+          ] else if (state.db.hasTopics && !state.db.hasTopicWeb)
+            ExtrasHint(
+              state: state,
+              part: SettingsPart.topics,
+              text: searchTopicsOfVerseUpdateHint,
+              button: 'Update in Settings',
+            ),
         ],
       ),
     );

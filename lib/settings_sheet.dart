@@ -268,7 +268,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       );
 
   /// The Download button of a pack, or the wait for Wi-Fi it stands in for.
-  Widget _downloadButton(String key, String size, VoidCallback onStart) {
+  Widget _downloadButton(String key, String size, VoidCallback onStart, {String verb = 'Download'}) {
     final guard = widget.state.dataGuard;
     if (guard.isWaiting(key)) {
       return TextButton.icon(
@@ -279,7 +279,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     }
     return TextButton.icon(
       icon: const Icon(Icons.download_outlined),
-      label: Text('Download, $size'),
+      label: Text('$verb, $size'),
       onPressed: onStart,
     );
   }
@@ -513,17 +513,23 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               ),
               const SizedBox(height: 4),
               Text(
-                widget.state.db.hasTopics
-                    ? "Installed. Search a subject to find Nave's and Torrey's lists of passages on it."
+                widget.state.db.hasTopicWeb
+                    ? "Installed. Search a subject to find Nave's and Torrey's lists of passages on "
+                          'it, or a verse such as John 3:16 to find the topics that cite it.'
+                    : widget.state.db.hasTopics
+                    ? "Installed, from before topics could be found by verse. The new file, about 4 MB, adds the "
+                          "topics that cite a verse and the topics that share a topic's passages. It replaces "
+                          'the old one and is downloaded only if you ask.'
                     : "Optional, about 4 MB: Nave's Topical Bible (1903) and Torrey's New Topical "
                           'Textbook (1897), public domain, as lists of passages on about 6,000 '
-                          'subjects. Downloaded only if you ask, from the Berea releases on GitHub.',
+                          'subjects, and the topics that cite each verse. Downloaded only if you ask, '
+                          'from the Berea releases on GitHub.',
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
-              if (!widget.state.db.hasTopics)
+              if (!widget.state.db.hasTopicWeb)
                 Wrap(
                   spacing: 8,
                   children: [
@@ -531,6 +537,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                       'topics',
                       topicsSize,
                       () => _installTopics(context, fromFile: false),
+                      verb: widget.state.db.hasTopics ? 'Update' : 'Download',
                     ),
                     TextButton.icon(
                       icon: const Icon(Icons.upload_file_outlined),
