@@ -17,7 +17,7 @@ FRAME_S, FMIN, FMAX, VOICED = 0.04, 70, 350, 0.45
 # Female and male speaker ids by the pitch measured below; A is the current default.
 PAIRS = {"A": (HOSTS["A"], HOSTS["B"]), "B": (1, 9), "C": (0, 7), "D": (4, 8)}
 SAMPLE = "Acts-3/level0-ear/script.json"
-SAMPLE_WORDS = 42
+SAMPLE_MOVES = ("open", "word-")
 STEP_CHOICES = (STEPS, 8)
 TIMING_RUNS = 3
 
@@ -39,14 +39,13 @@ def median_pitch(samples, rate):
 
 
 def sample_turns(root):
-    """The first turns of a brief, up to about 25 seconds of speech."""
-    turns, words = [], 0
-    for turn in json.loads((root / SAMPLE).read_text())["turns"]:
-        turns.append(turn)
-        words += sum(len(s["speech"].split()) for s in turn["segments"])
-        if words >= SAMPLE_WORDS:
-            break
-    return turns
+    """The opening and the first word move of a brief, about 25 seconds with no commentary."""
+    turns = json.loads((root / SAMPLE).read_text())["turns"]
+    picked = []
+    for start in SAMPLE_MOVES:
+        move = next(t["move"] for t in turns if t["move"].startswith(start))
+        picked += [t for t in turns if t["move"] == move]
+    return picked
 
 
 def exchange(tts, turns, pair, steps):

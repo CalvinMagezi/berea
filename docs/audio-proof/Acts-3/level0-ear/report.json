@@ -1,26 +1,26 @@
 {
  "ref": "Acts 3",
  "level": 0,
- "words": 664,
- "audio_minutes": 4.57,
- "voice_seconds": 29.7,
- "voice_load_seconds": 0.24,
- "realtime_factor": 0.108,
- "voice_peak_rss_bytes": 863371264,
+ "words": 611,
+ "audio_minutes": 4.41,
+ "voice_seconds": 29.0,
+ "voice_load_seconds": 0.25,
+ "realtime_factor": 0.11,
+ "voice_peak_rss_bytes": 1031471104,
  "voices": {
   "A": 3,
   "B": 6
  },
  "flow_steps": 5,
- "opus_bytes": 732236,
+ "opus_bytes": 706061,
  "moves": [
   "open",
-  "word-hieros",
   "comment-1",
+  "word-hieros",
+  "cross-1",
   "topic",
-  "comment-6",
-  "comment-16",
-  "cross-16",
+  "comment-14",
+  "comment-17",
   "word-proph\u0113t\u0113s",
   "comment-19",
   "cross-19",
@@ -46,237 +46,230 @@
   {
    "turn": 2,
    "host": "A",
+   "move": "comment-1",
+   "seconds": 2.6,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 3,
+   "host": "B",
+   "move": "comment-1",
+   "seconds": 20.09,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 4,
+   "host": "A",
+   "move": "comment-1",
+   "seconds": 1.24,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 5,
+   "host": "A",
    "move": "word-hieros",
    "seconds": 4.09,
    "pause_after": 0.35
   },
   {
-   "turn": 3,
+   "turn": 6,
    "host": "B",
    "move": "word-hieros",
    "seconds": 7.2,
    "pause_after": 1.0
   },
   {
-   "turn": 4,
-   "host": "B",
-   "move": "comment-1",
-   "seconds": 8.02,
-   "pause_after": 0.7
-  },
-  {
-   "turn": 5,
-   "host": "A",
-   "move": "comment-1",
-   "seconds": 2.36,
-   "pause_after": 0.35
-  },
-  {
-   "turn": 6,
-   "host": "B",
-   "move": "comment-1",
-   "seconds": 11.26,
-   "pause_after": 0.35
-  },
-  {
    "turn": 7,
    "host": "A",
-   "move": "comment-1",
-   "seconds": 1.78,
-   "pause_after": 1.0
+   "move": "cross-1",
+   "seconds": 2.38,
+   "pause_after": 0.35
   },
   {
    "turn": 8,
+   "host": "B",
+   "move": "cross-1",
+   "seconds": 8.22,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 9,
    "host": "A",
    "move": "topic",
    "seconds": 2.51,
    "pause_after": 0.35
   },
   {
-   "turn": 9,
+   "turn": 10,
    "host": "B",
    "move": "topic",
    "seconds": 3.82,
-   "pause_after": 1.0
-  },
-  {
-   "turn": 10,
-   "host": "B",
-   "move": "comment-6",
-   "seconds": 12.64,
-   "pause_after": 0.7
+   "pause_after": 1.8
   },
   {
    "turn": 11,
-   "host": "A",
-   "move": "comment-6",
-   "seconds": 2.54,
-   "pause_after": 0.35
+   "host": "B",
+   "move": "comment-14",
+   "seconds": 8.04,
+   "pause_after": 0.7
   },
   {
    "turn": 12,
-   "host": "B",
-   "move": "comment-6",
-   "seconds": 26.57,
+   "host": "A",
+   "move": "comment-14",
+   "seconds": 2.71,
    "pause_after": 0.35
   },
   {
    "turn": 13,
-   "host": "A",
-   "move": "comment-6",
-   "seconds": 2.19,
-   "pause_after": 1.8
-  },
-  {
-   "turn": 14,
    "host": "B",
-   "move": "comment-16",
-   "seconds": 14.21,
-   "pause_after": 0.7
-  },
-  {
-   "turn": 15,
-   "host": "A",
-   "move": "comment-16",
-   "seconds": 2.97,
+   "move": "comment-14",
+   "seconds": 24.66,
    "pause_after": 0.35
   },
   {
-   "turn": 16,
+   "turn": 14,
+   "host": "A",
+   "move": "comment-14",
+   "seconds": 1.78,
+   "pause_after": 1.0
+  },
+  {
+   "turn": 15,
    "host": "B",
-   "move": "comment-16",
-   "seconds": 18.87,
+   "move": "comment-17",
+   "seconds": 7.14,
+   "pause_after": 0.7
+  },
+  {
+   "turn": 16,
+   "host": "A",
+   "move": "comment-17",
+   "seconds": 2.99,
    "pause_after": 0.35
   },
   {
    "turn": 17,
-   "host": "A",
-   "move": "comment-16",
-   "seconds": 1.24,
-   "pause_after": 1.0
+   "host": "B",
+   "move": "comment-17",
+   "seconds": 29.36,
+   "pause_after": 0.35
   },
   {
    "turn": 18,
    "host": "A",
-   "move": "cross-16",
-   "seconds": 2.62,
-   "pause_after": 0.35
-  },
-  {
-   "turn": 19,
-   "host": "B",
-   "move": "cross-16",
-   "seconds": 16.7,
+   "move": "comment-17",
+   "seconds": 2.19,
    "pause_after": 1.0
   },
   {
-   "turn": 20,
+   "turn": 19,
    "host": "A",
    "move": "word-proph\u0113t\u0113s",
    "seconds": 2.6,
    "pause_after": 0.35
   },
   {
-   "turn": 21,
+   "turn": 20,
    "host": "B",
    "move": "word-proph\u0113t\u0113s",
    "seconds": 7.62,
    "pause_after": 1.0
   },
   {
-   "turn": 22,
+   "turn": 21,
    "host": "B",
    "move": "comment-19",
    "seconds": 6.89,
    "pause_after": 0.7
   },
   {
-   "turn": 23,
+   "turn": 22,
    "host": "A",
    "move": "comment-19",
    "seconds": 2.79,
    "pause_after": 0.35
   },
   {
-   "turn": 24,
+   "turn": 23,
    "host": "B",
    "move": "comment-19",
-   "seconds": 15.64,
+   "seconds": 18.21,
    "pause_after": 0.35
   },
   {
-   "turn": 25,
+   "turn": 24,
    "host": "A",
    "move": "comment-19",
    "seconds": 2.07,
    "pause_after": 1.0
   },
   {
-   "turn": 26,
+   "turn": 25,
    "host": "A",
    "move": "cross-19",
    "seconds": 2.81,
    "pause_after": 0.35
   },
   {
-   "turn": 27,
+   "turn": 26,
    "host": "B",
    "move": "cross-19",
    "seconds": 12.23,
    "pause_after": 1.0
   },
   {
-   "turn": 28,
+   "turn": 27,
    "host": "A",
    "move": "comment-22",
-   "seconds": 2.83,
+   "seconds": 3.41,
+   "pause_after": 0.35
+  },
+  {
+   "turn": 28,
+   "host": "B",
+   "move": "comment-22",
+   "seconds": 14.38,
    "pause_after": 0.35
   },
   {
    "turn": 29,
-   "host": "B",
-   "move": "comment-22",
-   "seconds": 15.76,
-   "pause_after": 0.35
-  },
-  {
-   "turn": 30,
    "host": "A",
    "move": "comment-22",
    "seconds": 2.68,
    "pause_after": 1.0
   },
   {
-   "turn": 31,
+   "turn": 30,
    "host": "A",
    "move": "recall",
-   "seconds": 8.01,
+   "seconds": 6.42,
    "pause_after": 3.0
   },
   {
-   "turn": 32,
+   "turn": 31,
    "host": "B",
    "move": "recall",
-   "seconds": 1.44,
+   "seconds": 2.91,
    "pause_after": 1.0
   },
   {
-   "turn": 33,
+   "turn": 32,
    "host": "A",
    "move": "close",
    "seconds": 1.38,
    "pause_after": 0.35
   },
   {
-   "turn": 34,
+   "turn": 33,
    "host": "B",
    "move": "close",
    "seconds": 11.47,
    "pause_after": 0.35
   }
  ],
- "build_packet_seconds": 1.66694,
- "dart_peak_rss_bytes": 459751424,
+ "build_packet_seconds": 1.68088,
+ "dart_peak_rss_bytes": 442859520,
  "model": "none",
  "scaffolding_before": {
   "leading lemma or verse number": 3,
@@ -288,16 +281,18 @@
  },
  "scaffolding_after": {},
  "authors": [
-  "Adam Clarke",
+  "Matthew Henry",
   "Albert Barnes",
+  "Adam Clarke",
   "Jamieson, Fausset and Brown"
  ],
  "excerpt_candidates": 37,
  "skipped": {
   "commentary entries": [
+   "MHCC on verses 19 to 21: under 25 clean words in a row (sentences refused: 2 quotes Scripture)",
    "JFB on verses 1 to 11: under 25 clean words in a row (sentences refused: 1 reference or number, 1 fragment)",
    "JFB on verses 12 to 16: under 25 clean words in a row (sentences refused: 1 quotes Scripture)",
-   "Clarke on verses 2 to 2: under 25 clean words in a row (sentences refused: 3 fragment, 1 reference or number, 1 Greek, Hebrew or Latin)",
+   "Clarke on verses 2 to 2: under 25 clean words in a row (sentences refused: 3 fragment, 2 quotes Scripture, 1 reference or number, 1 Greek, Hebrew or Latin)",
    "Clarke on verses 4 to 4: under 25 clean words in a row (sentences refused: 1 reference or number)",
    "Clarke on verses 5 to 5: under 25 clean words in a row (sentences refused: 1 quotes Scripture)",
    "Clarke on verses 6 to 6: under 25 clean words in a row (sentences refused: 2 polemic against a named group, 1 points at text the listener cannot hear, 1 outline numbering)",
@@ -306,15 +301,14 @@
    "Clarke on verses 11 to 11: under 25 clean words in a row (sentences refused: 1 reference or number)",
    "Clarke on verses 13 to 13: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin)",
    "Clarke on verses 14 to 14: under 25 clean words in a row (sentences refused: 2 reference or number, 1 Greek, Hebrew or Latin)",
-   "Clarke on verses 15 to 15: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin, 1 reference or number)",
-   "Clarke on verses 24 to 24: under 25 clean words in a row (sentences refused: 2 reference or number)",
+   "Clarke on verses 15 to 15: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin, 1 reference or number, 1 quotes Scripture)",
+   "Clarke on verses 16 to 16: under 25 clean words in a row (sentences refused: 2 reference or number, 1 quotes Scripture)",
+   "Clarke on verses 19 to 19: under 25 clean words in a row (sentences refused: 3 reference or number, 2 Greek, Hebrew or Latin, 2 quotes Scripture)",
+   "Clarke on verses 24 to 24: under 25 clean words in a row (sentences refused: 2 reference or number, 1 quotes Scripture)",
+   "Clarke on verses 25 to 25: under 25 clean words in a row (sentences refused: 2 quotes Scripture)",
    "Barnes on verses 4 to 4: under 25 clean words in a row (sentences refused: 2 reference or number, 1 quotes Scripture)",
    "Barnes on verses 15 to 15: under 25 clean words in a row (sentences refused: 8 reference or number)",
-   "MHCC on verses 1 to 11: spans 11 verses and Matthew Henry has narrower excerpts",
-   "MHCC on verses 12 to 18: spans 7 verses and Matthew Henry has narrower excerpts",
-   "MHCC on verses 22 to 26: spans 5 verses and Matthew Henry has narrower excerpts",
-   "MHC on verses 1 to 11: spans 11 verses and Matthew Henry has narrower excerpts",
-   "MHC on verses 12 to 26: spans 15 verses and Matthew Henry has narrower excerpts"
+   "Barnes on verses 20 to 20: under 25 clean words in a row (sentences refused: 12 reference or number, 6 quotes Scripture, 1 Greek, Hebrew or Latin, 1 points at text the listener cannot hear, 1 fragment)"
   ],
   "words": [
    "ele\u0113mosun\u0113 (charity): no BSB gloss"
@@ -379,42 +373,42 @@
    "Trinity, the: names nothing in the chapter text"
   ],
   "excerpts that pass the rules but are not used": [
-   "MHCC on verses 19 to 21, \"The absolute necessity of repentance is to be...\": on or next to the verses of a chosen Barnes note",
+   "MHCC on verses 12 to 18, \"Every crown must be cast at the feet...\": on or next to the verses of a chosen MHCC note",
+   "MHCC on verses 22 to 26, \"Christ came to bless us, by turning us...\": on or next to the verses of a chosen JFB note",
    "JFB on verses 17 to 21, \"Our preacher, like his Master, \"will not break...\": on or next to the verses of a chosen Clarke note",
-   "Clarke on verses 9 to 9, \"The miracle was wrought in the most public...\": the brief had reached about 690 words",
-   "Clarke on verses 12 to 12, \"Do not think that we have wrought this...\": the brief had reached about 690 words",
-   "Clarke on verses 17 to 17, \"Peter, foreseeing that they might be tempted thus...\": on or next to the verses of a chosen Clarke note",
-   "Clarke on verses 18 to 18, \"All the prophets had declared this; some of...\": on or next to the verses of a chosen Barnes note",
-   "Clarke on verses 19 to 19, \"The blotting out of sins may refer to...\": on or next to the verses of a chosen Barnes note",
+   "MHC on verses 1 to 11, \"There was a concourse,\u2014a concourse of devout good...\": on or next to the verses of a chosen MHCC note",
+   "MHC on verses 12 to 26, \"Why they were so surprised at the miracle...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 1 to 1, \"The third hour, which was the other grand...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 9 to 9, \"The miracle was wrought in the most public...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 12 to 12, \"Do not think that we have wrought this...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 18 to 18, \"All the prophets had declared this; some of...\": on or next to the verses of a chosen Clarke note",
    "Clarke on verses 20 to 20, \"Christ crucified was the person whom God had...\": on or next to the verses of a chosen Barnes note",
    "Clarke on verses 21 to 21, \"Jesus Christ comes to raise up man from...\": on or next to the verses of a chosen JFB note",
    "Clarke on verses 22 to 22, \"From this appeal to Moses it is evident...\": on or next to the verses of a chosen JFB note",
-   "Clarke on verses 25 to 25, \"Your duty and your interest go hand in...\": on or next to the verses of a chosen JFB note",
    "Clarke on verses 26 to 26, \"The great mission of Jesus Christ is directed...\": on or next to the verses of a chosen JFB note",
-   "Barnes on verses 1 to 1, \"The Jewish day was divided into twelve equal...\": on or next to the verses of a chosen Clarke note",
-   "Barnes on verses 2 to 2, \"The mention of this shows that there was...\": on or next to the verses of a chosen Clarke note",
-   "Barnes on verses 3 to 3, \"There is no evidence that he was acquainted...\": the brief had reached about 690 words",
-   "Barnes on verses 7 to 7, \"The fact that strength was immediately imparted; that...\": on or next to the verses of a chosen Barnes note",
-   "Barnes on verses 8 to 8, \"The man would be filled with joy, and...\": the brief had reached about 690 words",
-   "Barnes on verses 9 to 9, \"There was no possibility of deception in the...\": the brief had reached about 690 words",
-   "Barnes on verses 11 to 11, \"The fact of the cure, and the conduct...\": the brief had reached about 690 words",
-   "Barnes on verses 12 to 12, \"The word answer, With us, implies that a...\": the brief had reached about 690 words",
-   "Barnes on verses 13 to 13, \"Pilate was satisfied of his innocence; but he...\": the brief had reached about 690 words",
-   "Barnes on verses 14 to 14, \"The word just here denotes innocent, or one...\": the brief had reached about 690 words",
+   "Barnes on verses 1 to 1, \"The Jewish day was divided into twelve equal...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 2 to 2, \"The mention of this shows that there was...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 3 to 3, \"There is no evidence that he was acquainted...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 6 to 6, \"God commands him to do the thing; to...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 7 to 7, \"The fact that strength was immediately imparted; that...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 8 to 8, \"The man would be filled with joy, and...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 9 to 9, \"There was no possibility of deception in the...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 11 to 11, \"The fact of the cure, and the conduct...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 12 to 12, \"The word answer, With us, implies that a...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 13 to 13, \"Pilate was satisfied of his innocence; but he...\": on or next to the verses of a chosen Barnes note",
    "Barnes on verses 16 to 16, \"You are all witnesses of it, and can...\": on or next to the verses of a chosen Clarke note",
    "Barnes on verses 17 to 17, \"I know you will affirm it; and I...\": on or next to the verses of a chosen Clarke note",
-   "Barnes on verses 18 to 18, \"The mere fact that all this was foretold,...\": on or next to the verses of a chosen Barnes note",
-   "Barnes on verses 20 to 20, \"In his time was to be the period...\": on or next to the verses of a chosen Barnes note",
+   "Barnes on verses 18 to 18, \"The mere fact that all this was foretold,...\": on or next to the verses of a chosen Clarke note",
    "Barnes on verses 21 to 21, \"All things which have been foretold by the...\": on or next to the verses of a chosen JFB note",
    "Barnes on verses 22 to 22, \"The authority of Moses among the Jews was...\": on or next to the verses of a chosen JFB note",
-   "Barnes on verses 23 to 23, \"Among the Jews this was probably the most...\": on or next to the verses of a chosen JFB note",
+   "Barnes on verses 23 to 23, \"The idea which Peter expressed here, was that...\": on or next to the verses of a chosen JFB note",
    "Barnes on verses 24 to 24, \"The Jews, in their divisions of the books...\": on or next to the verses of a chosen JFB note",
    "Barnes on verses 25 to 25, \"The word translated kindreds \u00cf\u0080\u00ce\u00b1\u00cf\u0084\u00cf\u0081\u00ce\u00b9\u00ce\u00b1\u00ce\u00b9 denotes those who...\": on or next to the verses of a chosen JFB note",
    "Barnes on verses 26 to 26, \"The highest blessing that can be conferred on...\": on or next to the verses of a chosen JFB note"
   ]
  },
  "sentences_refused": {
-  "quotes Scripture": 72,
+  "quotes Scripture": 143,
   "reference or number": 263,
   "fragment": 18,
   "outline numbering": 9,
@@ -436,7 +430,7 @@
  },
  "scripture": {
   "spoken_words_differ": [],
-  "verses_checked": 7,
+  "verses_checked": 6,
   "wrong": [],
   "spoken_form_differs": [
    "Acts 3:19"
@@ -444,12 +438,13 @@
   "verbatim_percent": 100.0
  },
  "commentary_modules": [
-  "Clarke",
+  "MHCC",
   "Barnes",
+  "Clarke",
   "JFB"
  ],
  "repetition": {
-  "shared_4grams_with_other_chapters": 0.093,
-  "authored_shared_4grams_with_other_chapters": 0.264
+  "shared_4grams_with_other_chapters": 0.107,
+  "authored_shared_4grams_with_other_chapters": 0.311
  }
 }

@@ -169,6 +169,11 @@ void _selftestEar(Library lib) {
     opensBadly('Because it was not possible to do so without a great tumult.') != null,
     'dangling',
   );
+  expect(
+    problemWith('Lo! he stayeth his rough wind on that day.', lib.quoted) != null,
+    'reworded KJV passed',
+  );
+  expect(problemWith('Philostratus, in vit.', none) != null, 'cited work passed');
   expect(!sameThing('Courage', 'courts'), 'courage is not courts');
   expect(problemWith('Da Costa [Four Witnesses] says so.', none) != null, 'bracket passed');
   expect(

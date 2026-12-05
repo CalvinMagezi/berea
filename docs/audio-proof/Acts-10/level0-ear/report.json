@@ -1,24 +1,24 @@
 {
  "ref": "Acts 10",
  "level": 0,
- "words": 678,
- "audio_minutes": 4.85,
- "voice_seconds": 31.2,
- "voice_load_seconds": 0.24,
+ "words": 663,
+ "audio_minutes": 4.84,
+ "voice_seconds": 31.1,
+ "voice_load_seconds": 0.25,
  "realtime_factor": 0.107,
- "voice_peak_rss_bytes": 800063488,
+ "voice_peak_rss_bytes": 808058880,
  "voices": {
   "A": 3,
   "B": 6
  },
  "flow_steps": 5,
- "opus_bytes": 779452,
+ "opus_bytes": 776704,
  "moves": [
   "open",
   "word-h\u014dra",
   "topic",
   "word-burseus",
-  "comment-9",
+  "comment-10",
   "comment-15",
   "comment-25",
   "comment-34",
@@ -88,28 +88,28 @@
   {
    "turn": 8,
    "host": "B",
-   "move": "comment-9",
-   "seconds": 10.4,
+   "move": "comment-10",
+   "seconds": 9.01,
    "pause_after": 0.7
   },
   {
    "turn": 9,
    "host": "A",
-   "move": "comment-9",
-   "seconds": 2.75,
+   "move": "comment-10",
+   "seconds": 2.79,
    "pause_after": 0.35
   },
   {
    "turn": 10,
    "host": "B",
-   "move": "comment-9",
-   "seconds": 15.44,
+   "move": "comment-10",
+   "seconds": 30.31,
    "pause_after": 0.35
   },
   {
    "turn": 11,
    "host": "A",
-   "move": "comment-9",
+   "move": "comment-10",
    "seconds": 1.24,
    "pause_after": 1.0
   },
@@ -173,7 +173,7 @@
    "turn": 20,
    "host": "B",
    "move": "comment-34",
-   "seconds": 27.54,
+   "seconds": 14.95,
    "pause_after": 0.35
   },
   {
@@ -243,14 +243,14 @@
    "turn": 30,
    "host": "A",
    "move": "recall",
-   "seconds": 4.69,
+   "seconds": 5.05,
    "pause_after": 3.0
   },
   {
    "turn": 31,
    "host": "B",
    "move": "recall",
-   "seconds": 5.97,
+   "seconds": 4.12,
    "pause_after": 1.0
   },
   {
@@ -268,8 +268,8 @@
    "pause_after": 0.35
   }
  ],
- "build_packet_seconds": 0.492381,
- "dart_peak_rss_bytes": 460521472,
+ "build_packet_seconds": 0.514742,
+ "dart_peak_rss_bytes": 442859520,
  "model": "none",
  "scaffolding_before": {
   "leading lemma or verse number": 4,
@@ -280,12 +280,12 @@
  },
  "scaffolding_after": {},
  "authors": [
-  "Adam Clarke",
   "Albert Barnes",
   "Jamieson, Fausset and Brown",
-  "Matthew Henry"
+  "Matthew Henry",
+  "Adam Clarke"
  ],
- "excerpt_candidates": 57,
+ "excerpt_candidates": 53,
  "skipped": {
   "commentary entries": [
    "JFB on verses 1 to 2: under 25 clean words in a row (sentences refused: 1 reference or number, 1 fragment, 1 bracketed citation)",
@@ -299,6 +299,7 @@
    "JFB on verses 44 to 45: under 25 clean words in a row (sentences refused: 1 reference or number)",
    "JFB on verses 46 to 48: under 25 clean words in a row (sentences refused: 1 reference or number, 1 quotes Scripture)",
    "Clarke on verses 3 to 3: under 25 clean words in a row (sentences refused: 2 reference or number)",
+   "Clarke on verses 6 to 6: under 25 clean words in a row (sentences refused: 2 reference or number, 2 quotes Scripture)",
    "Clarke on verses 8 to 8: under 25 clean words in a row (sentences refused: 1 quotes Scripture)",
    "Clarke on verses 12 to 12: under 25 clean words in a row (sentences refused: 1 reference or number)",
    "Clarke on verses 14 to 14: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin, 1 polemic against a named group)",
@@ -310,12 +311,14 @@
    "Clarke on verses 27 to 27: under 25 clean words in a row",
    "Clarke on verses 29 to 29: under 25 clean words in a row (sentences refused: 1 reference or number)",
    "Clarke on verses 30 to 30: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin)",
+   "Clarke on verses 31 to 31: under 25 clean words in a row (sentences refused: 2 quotes Scripture, 1 reference or number, 1 Greek, Hebrew or Latin)",
    "Clarke on verses 33 to 33: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin, 1 points at text the listener cannot hear)",
    "Clarke on verses 34 to 34: under 25 clean words in a row (sentences refused: 1 reference or number)",
    "Clarke on verses 38 to 38: under 25 clean words in a row (sentences refused: 1 Greek, Hebrew or Latin)",
    "Clarke on verses 39 to 39: under 25 clean words in a row",
    "Clarke on verses 40 to 40: under 25 clean words in a row",
-   "Clarke on verses 45 to 45: under 25 clean words in a row",
+   "Clarke on verses 44 to 44: under 25 clean words in a row (sentences refused: 2 quotes Scripture)",
+   "Clarke on verses 45 to 45: under 25 clean words in a row (sentences refused: 1 quotes Scripture)",
    "Clarke on verses 46 to 46: under 25 clean words in a row",
    "Clarke on verses 47 to 47: under 25 clean words in a row (sentences refused: 1 reference or number)",
    "Barnes on verses 8 to 8: under 25 clean words in a row",
@@ -328,16 +331,17 @@
    "Barnes on verses 24 to 24: under 25 clean words in a row (sentences refused: 1 fragment)",
    "Barnes on verses 25 to 25: under 25 clean words in a row (sentences refused: 1 reference or number, 1 fragment)",
    "Barnes on verses 26 to 26: under 25 clean words in a row (sentences refused: 1 quotes Scripture, 1 reference or number)",
-   "Barnes on verses 27 to 27: under 25 clean words in a row",
+   "Barnes on verses 27 to 27: under 25 clean words in a row (sentences refused: 1 quotes Scripture)",
    "Barnes on verses 29 to 29: under 25 clean words in a row (sentences refused: 1 reference or number, 1 fragment)",
-   "Barnes on verses 30 to 30: under 25 clean words in a row (sentences refused: 6 reference or number)",
+   "Barnes on verses 30 to 30: under 25 clean words in a row (sentences refused: 6 reference or number, 1 quotes Scripture)",
    "Barnes on verses 31 to 31: under 25 clean words in a row (sentences refused: 1 reference or number)",
-   "Barnes on verses 33 to 33: under 25 clean words in a row (sentences refused: 1 reference or number)",
+   "Barnes on verses 33 to 33: under 25 clean words in a row (sentences refused: 1 quotes Scripture, 1 reference or number)",
    "Barnes on verses 39 to 39: under 25 clean words in a row (sentences refused: 3 reference or number, 1 points at text the listener cannot hear)",
    "Barnes on verses 40 to 40: under 25 clean words in a row (sentences refused: 1 reference or number)",
-   "Barnes on verses 41 to 41: under 25 clean words in a row (sentences refused: 2 reference or number, 1 points at text the listener cannot hear)",
+   "Barnes on verses 41 to 41: under 25 clean words in a row (sentences refused: 2 reference or number, 1 points at text the listener cannot hear, 1 quotes Scripture)",
    "Barnes on verses 42 to 42: under 25 clean words in a row (sentences refused: 5 reference or number, 1 points at text the listener cannot hear)",
    "Barnes on verses 43 to 43: under 25 clean words in a row (sentences refused: 4 reference or number)",
+   "Barnes on verses 44 to 44: under 25 clean words in a row (sentences refused: 4 reference or number, 2 quotes Scripture)",
    "Barnes on verses 45 to 45: under 25 clean words in a row (sentences refused: 1 reference or number)",
    "Barnes on verses 46 to 46: under 25 clean words in a row (sentences refused: 2 reference or number)"
   ],
@@ -424,46 +428,43 @@
    "Works, Good: names nothing in the chapter text"
   ],
   "excerpts that pass the rules but are not used": [
-   "MHCC on verses 1 to 8, \"Wherever the fear of God rules in the...\": on or next to the verses of a chosen Clarke note",
-   "MHCC on verses 9 to 18, \"The prejudices of Peter against the Gentiles, would...\": on or next to the verses of a chosen Clarke note",
+   "MHCC on verses 1 to 8, \"Wherever the fear of God rules in the...\": the brief had reached about 690 words",
+   "MHCC on verses 9 to 18, \"Peter was soon made to know the meaning...\": on or next to the verses of a chosen Barnes note",
    "MHCC on verses 19 to 33, \"When we see our call clear to any...\": on or next to the verses of a chosen JFB note",
    "MHCC on verses 44 to 48, \"The Holy Ghost fell upon others after they...\": on or next to the verses of a chosen MHCC note",
    "JFB on verses 17 to 24, \"The preparations here made--of Peter for his Gentile...\": on or next to the verses of a chosen JFB note",
-   "MHC on verses 1 to 8, \"When he sent: As soon as ever the...\": on or next to the verses of a chosen Clarke note",
-   "MHC on verses 9 to 18, \"When he was very hungry, yet he would...\": on or next to the verses of a chosen Clarke note",
+   "MHC on verses 1 to 8, \"When he sent: As soon as ever the...\": the brief had reached about 690 words",
+   "MHC on verses 9 to 18, \"When he was very hungry, yet he would...\": on or next to the verses of a chosen Barnes note",
    "MHC on verses 19 to 33, \"Some give these words another sense: From four...\": on or next to the verses of a chosen JFB note",
    "MHC on verses 34 to 43, \"God not only sent him, but was present...\": on or next to the verses of a chosen MHCC note",
    "MHC on verses 44 to 48, \"We have here the issue and effect of...\": on or next to the verses of a chosen MHCC note",
    "Clarke on verses 1 to 1, \"Wherever he sees it necessary, St. Luke carefully...\": the brief had reached about 690 words",
    "Clarke on verses 2 to 2, \"The choice of such a person, through whom...\": the brief had reached about 690 words",
    "Clarke on verses 4 to 4, \"Pious and sincere prayers are high in God's...\": the brief had reached about 690 words",
-   "Clarke on verses 6 to 6, \"From this it appears that matters of great...\": the brief had reached about 690 words",
    "Clarke on verses 7 to 7, \"We do not find that it was then,...\": the brief had reached about 690 words",
-   "Clarke on verses 10 to 10, \"The dinner among the ancients was a very...\": on or next to the verses of a chosen Clarke note",
-   "Clarke on verses 11 to 11, \"Perhaps intended to be an emblem of the...\": the brief had reached about 690 words",
-   "Clarke on verses 13 to 13, \"The Jews and Gentiles are certainly represented by...\": the brief had reached about 690 words",
+   "Clarke on verses 9 to 9, \"From Joppa to Caesarea was about twelve or...\": on or next to the verses of a chosen Barnes note",
+   "Clarke on verses 10 to 10, \"The dinner among the ancients was a very...\": on or next to the verses of a chosen Barnes note",
+   "Clarke on verses 11 to 11, \"The turbulent working of his imagination, and the...\": on or next to the verses of a chosen Barnes note",
+   "Clarke on verses 13 to 13, \"Though this verb is sometimes used to signify...\": the brief had reached about 690 words",
    "Clarke on verses 17 to 17, \"How exactly does every thing in the conduct...\": the brief had reached about 690 words",
    "Clarke on verses 21 to 21, \"A sudden, unexpected speech, like the address of...\": the brief had reached about 690 words",
    "Clarke on verses 25 to 25, \"Prostrations to superiors were common in all Asiatic...\": on or next to the verses of a chosen JFB note",
    "Clarke on verses 26 to 26, \"\"I am not an angel; I am come...\": on or next to the verses of a chosen JFB note",
    "Clarke on verses 28 to 28, \"A Gentile is not to be avoided because...\": on or next to the verses of a chosen JFB note",
-   "Clarke on verses 31 to 31, \"The reader must recollect that in the case...\": the brief had reached about 690 words",
    "Clarke on verses 35 to 35, \"In such a state, God requires that a...\": on or next to the verses of a chosen MHCC note",
    "Clarke on verses 36 to 36, \"Few verses in the New Testament have perplexed...\": on or next to the verses of a chosen MHCC note",
    "Clarke on verses 37 to 37, \"St. Peter does not intimate that any miracle...\": on or next to the verses of a chosen MHCC note",
-   "Clarke on verses 41 to 41, \"Let it only be announced, \"Here is the...\": on or next to the verses of a chosen MHCC note",
+   "Clarke on verses 41 to 41, \"God chose such witnesses whose testimony should be...\": on or next to the verses of a chosen MHCC note",
    "Clarke on verses 42 to 42, \"The word quick we retain from our ancient...\": on or next to the verses of a chosen MHCC note",
    "Clarke on verses 43 to 43, \"All that is implied in pardon of sin,...\": on or next to the verses of a chosen MHCC note",
-   "Clarke on verses 44 to 44, \"In what manner this gift was bestowed we...\": on or next to the verses of a chosen MHCC note",
    "Barnes on verses 1 to 1, \"Probably a band or regiment that was composed...\": the brief had reached about 690 words",
    "Barnes on verses 2 to 2, \"The Sandwich Islands were very much in this...\": the brief had reached about 690 words",
    "Barnes on verses 3 to 3, \"The importance of the occasion--the introduction of the...\": the brief had reached about 690 words",
    "Barnes on verses 4 to 4, \"In this there was an important difference between...\": the brief had reached about 690 words",
    "Barnes on verses 6 to 6, \"Tanneries are erected on the margin of streams,...\": the brief had reached about 690 words",
    "Barnes on verses 7 to 7, \"Few men have more influence; and in this...\": the brief had reached about 690 words",
-   "Barnes on verses 9 to 9, \"The Jews had two stated seasons of prayer--morning...\": on or next to the verses of a chosen Clarke note",
-   "Barnes on verses 10 to 10, \"From the connexion, where it is said that...\": on or next to the verses of a chosen Clarke note",
-   "Barnes on verses 11 to 11, \"The sacred writer does not say that Peter...\": the brief had reached about 690 words",
+   "Barnes on verses 9 to 9, \"The Jews had two stated seasons of prayer--morning...\": on or next to the verses of a chosen Barnes note",
+   "Barnes on verses 11 to 11, \"The sacred writer does not say that Peter...\": on or next to the verses of a chosen Barnes note",
    "Barnes on verses 12 to 12, \"Its descending from heaven may have been an...\": the brief had reached about 690 words",
    "Barnes on verses 14 to 14, \"Between that law, and the command which he...\": on or next to the verses of a chosen Barnes note",
    "Barnes on verses 17 to 17, \"We should observe then the events of God's...\": the brief had reached about 690 words",
@@ -472,17 +473,16 @@
    "Barnes on verses 35 to 35, \"The sense is, that he now perceived that...\": on or next to the verses of a chosen MHCC note",
    "Barnes on verses 36 to 36, \"I understand the first term \"word\" to be...\": on or next to the verses of a chosen MHCC note",
    "Barnes on verses 37 to 37, \"There was, therefore, the more probability that Cornelius...\": on or next to the verses of a chosen MHCC note",
-   "Barnes on verses 38 to 38, \"The act of anointing the kings and priests...\": on or next to the verses of a chosen MHCC note",
-   "Barnes on verses 44 to 44, \"By this God showed that the Gentiles were...\": on or next to the verses of a chosen MHCC note",
+   "Barnes on verses 38 to 38, \"God appointed him, and furnished by his miracles...\": on or next to the verses of a chosen MHCC note",
    "Barnes on verses 47 to 47, \"Is it not clear, therefore, that they are...\": on or next to the verses of a chosen Clarke note",
    "Barnes on verses 48 to 48, \"Why Peter did not himself baptize them is...\": on or next to the verses of a chosen Clarke note"
   ]
  },
  "sentences_refused": {
-  "quotes Scripture": 71,
+  "quotes Scripture": 163,
   "points at text the listener cannot hear": 12,
   "reference or number": 319,
-  "fragment": 34,
+  "fragment": 33,
   "bracketed citation": 11,
   "outline numbering": 15,
   "polemic against a named group": 2,
@@ -506,13 +506,13 @@
   "verbatim_percent": 100.0
  },
  "commentary_modules": [
-  "Clarke",
   "Barnes",
   "JFB",
-  "MHCC"
+  "MHCC",
+  "Clarke"
  ],
  "repetition": {
-  "shared_4grams_with_other_chapters": 0.116,
+  "shared_4grams_with_other_chapters": 0.106,
   "authored_shared_4grams_with_other_chapters": 0.335
  }
 }

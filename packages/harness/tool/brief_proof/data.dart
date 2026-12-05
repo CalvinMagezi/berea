@@ -75,10 +75,11 @@ class Library {
           ).first['n']
           as int;
 
-  /// Six-word runs of the whole BSB and KJV, which commentators quote from any book.
-  late final Set<String> _quoted = {
-    for (final r in db.db.select("SELECT text FROM verses WHERE translation IN ('BSB', 'KJV')"))
-      ...grams(r['text'] as String, scriptureGram),
+  /// Word runs of the whole BSB and KJV, which commentators quote from any book.
+  late final Set<String> quoted = {
+    for (final (translation, n) in [(bsb, scriptureGram), ('KJV', kjvGram)])
+      for (final r in db.db.select('SELECT text FROM verses WHERE translation = ?', [translation]))
+        ...grams(r['text'] as String, n),
   };
 
   String _kjvWords(Ref chapter, int from, int to) => [
@@ -121,11 +122,7 @@ class Library {
       if (author == null || e.verseStart < 1) continue;
       final end = e.verseEnd > last ? last : e.verseEnd;
       final paragraphs = commentaryParagraphs(e.text);
-      final (excerpt, why) = bestExcerpt(
-        paragraphs,
-        _kjvWords(chapter, e.verseStart, end),
-        _quoted,
-      );
+      final (excerpt, why) = bestExcerpt(paragraphs, _kjvWords(chapter, e.verseStart, end), quoted);
       for (final MapEntry(:key, :value) in why.entries) {
         refused[key] = (refused[key] ?? 0) + value;
       }

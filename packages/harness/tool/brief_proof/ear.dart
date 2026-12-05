@@ -9,6 +9,9 @@ const excerptFloor = 25;
 const excerptPreferred = 30;
 const excerptCap = 80;
 
+/// Commentators reword the King James as they quote it, so its runs are matched shorter.
+const kjvGram = 5;
+
 /// A shorter first sentence is a heading word or a gloss left over from the quoted lemma.
 const openingFloor = 9;
 const _lemmaMaxWords = 14;
@@ -44,6 +47,14 @@ const typoFixes = <Fix>[
     after: 'bestowed this on us',
     note: 'Plain typo, belongs upstream of the pack.',
   ),
+  (
+    pack: 'commentary-barnes',
+    module: 'Barnes',
+    ref: 'Acts 17:11',
+    before: 'with candour and With prayer',
+    after: 'with candour and with prayer',
+    note: 'Stray capital, belongs upstream of the pack.',
+  ),
 ];
 
 final _outline = RegExp(r'(?:^|\s)(?:I{2,3}|IV|VI{1,3}|IX|XI{1,2})\.|^[IVX]+\.|\(\d\)');
@@ -70,6 +81,9 @@ final _etc = RegExp(
   r',?\s*(?:\betc\b\.?|&c\.?)(?=\s*[,;:)"”]|\s*$|\s+[A-Z])|,\s*(?:etc\b\.?|&c\.?)',
 );
 
+/// A cited work cut short, which also splits the sentence in the wrong place.
+final _cited = RegExp(r'\b(?:vit|lib|cap|sect|ib|ibid|loc|Apol|Hist|Antiq?|Annal)\.');
+
 /// Talk about how a printed translation reads.
 final _version = RegExp(
   r'\b(?:authorized|our|common) (?:translation|version)\b',
@@ -86,9 +100,10 @@ final _dangling = RegExp(
 );
 final _ends = RegExp(r'[.?!]["”\x27’)]?$');
 
-/// Why [sentence] may not be read aloud, or null. [quoted] holds the BSB and KJV 6-grams.
+/// Why [sentence] may not be read aloud, or null. [quoted] holds BSB 6-grams and KJV 5-grams.
 String? problemWith(String sentence, Set<String> quoted) {
   if (_outline.hasMatch(sentence)) return 'outline numbering';
+  if (_cited.hasMatch(sentence)) return 'reference or number';
   if (sentence.contains('[') || sentence.contains(']')) return 'bracketed citation';
   if (_digits.hasMatch(sentence) || spokenRef.hasMatch(sentence)) return 'reference or number';
   if (RefParser.matches(sentence).isNotEmpty) return 'reference or number';
@@ -97,7 +112,9 @@ String? problemWith(String sentence, Set<String> quoted) {
   if (RegExp(r'\betc\b|&c').hasMatch(sentence)) return 'etc.';
   if (_foreignOrLatin.hasMatch(sentence)) return 'Greek, Hebrew or Latin';
   if (_polemic.hasMatch(sentence)) return _polemicWhy;
-  if (grams(sentence, scriptureGram).any(quoted.contains)) return 'quotes Scripture';
+  if ([scriptureGram, kjvGram].any((n) => grams(sentence, n).any(quoted.contains))) {
+    return 'quotes Scripture';
+  }
   if (!RegExp(r'^["“\x27‘(]?[A-Z]').hasMatch(sentence)) return 'fragment';
   if (!_ends.hasMatch(sentence)) return 'fragment';
   return null;
@@ -203,8 +220,8 @@ double _score(String text, int words, int sentences, {required bool atStart}) {
     for (final why in problems.nonNulls) {
       refused[why] = (refused[why] ?? 0) + 1;
     }
-    // A paragraph that attacks a group anywhere is about that, so none of it is read.
-    if (problems.contains(_polemicWhy)) continue;
+    // A paragraph that attacks a group, or argues from cited works, is about that throughout.
+    if (problems.contains(_polemicWhy) || _cited.hasMatch(p)) continue;
     for (var from = 0; from < sentences.length; from++) {
       if (problems[from] != null || opensBadly(sentences[from]) != null) continue;
       var words = 0, to = from;

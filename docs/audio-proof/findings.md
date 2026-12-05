@@ -19,11 +19,11 @@ lines, typo fixes, chosen excerpts and every skipped candidate with a reason.
 | | Acts 3 before | Acts 3 after | Acts 10 before | Acts 10 after | Acts 17 (new) |
 |---|---|---|---|---|---|
 | Scaffolding hits | 11 | 0 | 8 | 0 | 0 |
-| Excerpts in the brief | 3 | 5 | 3 | 5 | 5 |
-| Authors | Clarke, Barnes, Henry | Clarke, Barnes, JFB | Clarke | Clarke, Barnes, JFB, Henry | Barnes, Clarke, Henry |
-| Typo fixes listed / read out | 0 / 0 | 2 / 0 | 0 / 0 | 1 / 0 | 0 / 0 |
-| Words | 751 | 664 | 747 | 678 | 671 |
-| Minutes of audio | 5.25 | 4.57 | 5.66 | 4.85 | 4.93 |
+| Excerpts in the brief | 4 | 5 | 4 | 5 | 5 |
+| Authors | Clarke, Barnes, Henry | Henry, Barnes, Clarke, JFB | Clarke | Barnes, JFB, Henry, Clarke | Barnes, Clarke, Henry |
+| Typo fixes listed / read out | 0 / 0 | 2 / 0 | 0 / 0 | 1 / 0 | 1 / 1 |
+| Words | 751 | 611 | 747 | 663 | 690 |
+| Minutes of audio | 5.25 | 4.41 | 5.66 | 4.84 | 5.00 |
 
 "Before" hits are the new patterns run over the old scripts, by kind: Acts 3 lemma 3, reference or
 number 3, short fragment opening 2, pointer 1, polemic 1, "etc." 1; Acts 10 lemma 4, Greek or
@@ -32,22 +32,24 @@ same rules build the excerpts, so it does not show the excerpts are good.
 
 | Commentary entries and excerpts | Acts 3 | Acts 10 | Acts 17 |
 |---|---|---|---|
-| No 25 clean words in a row | 15 | 52 | 36 |
-| Spans many verses, author has narrower ones | 5 | 0 | 9 |
-| Pass the rules | 37 | 57 | 51 |
-| Of those, not used (next to a chosen one, or brief full) | 32 | 52 | 46 |
+| No 25 clean words in a row | 20 | 56 | 41 |
+| Spans many verses, author has narrower ones | 0 | 0 | 9 |
+| Pass the rules | 37 | 53 | 46 |
+| Of those, not used (next to a chosen one, or brief full) | 32 | 48 | 41 |
 
-Most refused sentences hold a reference or number (263 to 323 a chapter), then Scripture wording,
-Greek, Hebrew or Latin, and bracketed citations. Counts per reason are in each `report.json`.
+Most refused sentences hold a reference or number (263 to 328 a chapter), then Scripture wording
+(141 to 163), Greek, Hebrew or Latin, and bracketed citations. Counts per reason are in each `report.json`.
 
 ### The rules (`ear.dart`)
 
 1. Lemma: leading verse numbers, and quoted King James words before a dash, stop or colon, are cut.
 2. A sentence is refused for: a number or reference, outline numbering ("II.", "(1)"), a bracket,
    "above", "below", "see", "compare" and the like, talk of the "authorized translation", Greek,
-   Hebrew or Latin, six words in a row of the BSB or KJV (any book), or no capital or closing stop.
+   Hebrew or Latin, a cited work cut short ("in vit."), six words in a row of the BSB or five of the
+   KJV (any book; commentators reword the KJV as they quote it), or no capital or closing stop.
 3. "etc." is removed; one that ended a sentence leaves the full stop.
-4. A paragraph with one polemic sentence (popish, rabbins, reputed saint and so on) is dropped whole.
+4. A paragraph with one polemic sentence (popish, rabbins, reputed saint and so on), or one arguing
+   from cited works, is dropped whole.
 5. An excerpt may not open under 9 words, on a joining or pointing word (This, Because, Whose, Not
    and so on), without a subject (Felt, Being), or in brackets, nor leave a quotation open.
 6. 30 to 80 words preferred, 25 the floor, whole consecutive sentences. Score favours short plain
@@ -76,29 +78,31 @@ Greek, Hebrew or Latin, and bracketed citations. Counts per reason are in each `
 | Clarke, Acts 3:6 | that their had nothing to give | that they had nothing to give | yes |
 | Barnes, Acts 3:12 | bestowed this oh us | bestowed this on us | yes |
 | Clarke, Acts 10:34 | He does God esteem a Jew | Neither does God esteem a Jew | yes, and the reading is a guess |
+| Barnes, Acts 17:11 | with candour and With prayer | with candour and with prayer | yes |
 
-None is read out now: each sentence's paragraph or excerpt lost to another rule or choice. The list
-stays so the fix applies if one is chosen again, and the run fails if a "before" leaves its pack.
-biblehub shows both Clarke readings too. No printed copy was checked.
+Only the Acts 17:11 fix is read out now; the other three sentences lost to another rule or choice.
+The list stays so a fix applies if its sentence is chosen again, and the run fails if a "before"
+leaves its pack. biblehub shows both Clarke readings too. No printed copy was checked.
 
 ### Voices and flow steps
 
 Pairs A (ids 3 and 6, the default), B (1 and 9), C (0 and 7), D (4 and 8) read the same 25 seconds.
-Last measured median pitch, female then male: A 198 and 93 Hz, B 196 and 87, C 187 and 95, D 162
-and 130. The figures move by up to about 25 Hz between runs (id 5 measured 124 Hz in the first pass,
-146 to 148 now), so the voice output is not identical run to run and pitch is a rough guide.
+Last measured median pitch, female then male: A 204 and 84 Hz, B 212 and 90, C 191 and 106, D 178
+and 127. The figures move by up to about 25 Hz between runs (id 5 measured 124 Hz in the first pass,
+135 to 148 in this one), so the voice output is not identical run to run and pitch is a rough guide.
 
-On pair A, 25.2 s of audio took 2.35 s to make at 5 flow steps and 3.67 s at 8 (medians of 3, M4
+On pair A, 25.2 s of audio took 2.40 s to make at 5 flow steps and 3.77 s at 8 (medians of 3, M4
 Pro), about 1.6 times as long. The audio length is the same. Whether 8 sounds better needs ears.
 
 ### Three weakest things left
 
-1. Excerpts that pass every rule and still do not stand alone or fit: "God commands him to do the
-   thing" (Barnes, 3:6, a sermon on the sinner's ability), "they should be the object of constant
-   study" (Barnes, 17:11, "they" is never named). Rules see words, not sense.
-2. Old prose and half-quotations: "Lo! he stayeth his rough wind on the day of his east wind"
-   (Clarke, 17:14) is Isaiah slightly reworded, so the six-word check misses it. "Jesus, the
-   Savior:" (3:16) is a lemma gloss that is not King James wording, so it stays.
+1. Excerpts that pass every rule and still do not stand alone: "they should be the object of
+   constant study" (Barnes, 17:11, "they" is never named), "Though sleights and feints may be
+   allowable" (Clarke, 17:14, answers a question the listener never heard). Rules see words, not
+   sense.
+2. Notes on several verses are spoken without those verses being read: "this way of showing
+   respect" (JFB, 10:25-29) points at a bow the listener never heard. Old usage also stays ("the
+   gay", Barnes, 17:30), and a Scripture quotation reworded below five KJV words still passes.
 3. Thin data moves: "hour" and "synagogue" as word spotlights, "Vision" and "Religion" as topics,
    a topic or word asked about a verse the listener has not heard, and loosely linked cross
    references (Isaiah 34:16 beside Acts 17:11).
@@ -107,7 +111,7 @@ Pro), about 1.6 times as long. The audio length is the same. Whether 8 sounds be
 
 Whether a sentence makes sense alone, whether it is the best thing said on the verse, the right
 reading at Acts 10:34, and how any of it sounds. Those need Calvin's eye on REVIEW.md and ears on
-the audio. The share of authored 4-grams seen in the other chapters is 26 to 34% (three chapters;
+the audio. The share of authored 4-grams seen in the other chapters is 29 to 34% (three chapters;
 the first pass compared two, so the figures do not compare).
 
 ## Verdict (first pass)
@@ -252,4 +256,5 @@ Not researched, only what this proof suggests.
 ## Running it
 
 `packages/harness/tool/brief_proof/run.sh` (header lists what it needs). Output goes to
-`~/Documents/berea-proof-out/`; `index.html` there plays every level.
+`~/Documents/berea-proof-out/`; `index.html` there plays Level 0 before and after and links the earlier model transcripts. `run.sh`
+uses no model; levels 1 and 2 need `--models` and Ollama.
