@@ -1,0 +1,63 @@
+{
+ "ref": "Acts 10",
+ "level": 1,
+ "words": 840,
+ "audio_minutes": 6.22,
+ "voice_seconds": 40.5,
+ "voice_load_seconds": 0.3,
+ "realtime_factor": 0.109,
+ "voice_peak_rss_bytes": 1018216448,
+ "voices": {
+  "A": 3,
+  "B": 6
+ },
+ "flow_steps": 5,
+ "opus_bytes": 1020796,
+ "moves": [
+  "open",
+  "topic",
+  "word-xeniz\u014d",
+  "comment-4",
+  "word-metapemp\u014d",
+  "comment-34",
+  "comment-38",
+  "cross-38",
+  "comment-43",
+  "cross-43",
+  "recall",
+  "close"
+ ],
+ "build_packet_seconds": 0.459746,
+ "dart_peak_rss_bytes": 436666368,
+ "checker_load_seconds": 0.796656,
+ "model": "gemma4:e2b",
+ "model_calls": 10,
+ "model_tokens_in": 2601,
+ "model_tokens_out": 299,
+ "model_seconds": 3.6162039999999998,
+ "model_loaded_bytes": 7471854578,
+ "checks": {
+  "turns_attempted": 10,
+  "empty_joins": 0,
+  "turns_rejected": 0,
+  "fallback_rate": 0.0,
+  "rejected_by_check": {},
+  "unsupported_before_checks": 0,
+  "unsupported_after_checks": 0,
+  "rejections": []
+ },
+ "scripture": {
+  "verses_checked": 7,
+  "wrong": [],
+  "spoken_form_differs": [],
+  "verbatim_percent": 100.0
+ },
+ "commentary_modules": [
+  "Clarke"
+ ],
+ "repetition": {
+  "shared_4grams_with_level0": 0.908,
+  "shared_4grams_with_other_chapter": 0.095,
+  "authored_shared_4grams_with_other_chapter": 0.175
+ }
+}

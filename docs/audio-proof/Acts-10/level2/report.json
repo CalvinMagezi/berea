@@ -1,0 +1,86 @@
+{
+ "ref": "Acts 10",
+ "level": 2,
+ "words": 735,
+ "audio_minutes": 5.59,
+ "voice_seconds": 36.4,
+ "voice_load_seconds": 0.3,
+ "realtime_factor": 0.108,
+ "voice_peak_rss_bytes": 1018216448,
+ "voices": {
+  "A": 3,
+  "B": 6
+ },
+ "flow_steps": 5,
+ "opus_bytes": 923802,
+ "moves": [
+  "open",
+  "topic",
+  "comment-4",
+  "word-metapemp\u014d",
+  "word-xeniz\u014d",
+  "comment-34",
+  "comment-38",
+  "cross-38",
+  "comment-43",
+  "cross-43",
+  "recall",
+  "close"
+ ],
+ "build_packet_seconds": 0.459746,
+ "dart_peak_rss_bytes": 436666368,
+ "checker_load_seconds": 0.796656,
+ "model": "gemma4:e2b",
+ "model_calls": 4,
+ "model_tokens_in": 634,
+ "model_tokens_out": 213,
+ "model_seconds": 2.164913,
+ "model_loaded_bytes": 7495543794,
+ "checks": {
+  "turns_attempted": 4,
+  "empty_joins": 0,
+  "turns_rejected": 2,
+  "fallback_rate": 0.5,
+  "rejected_by_check": {
+   "unsupported": 1,
+   "scripture wording": 1
+  },
+  "unsupported_before_checks": 2,
+  "unsupported_after_checks": 0,
+  "rejections": [
+   {
+    "move": "comment-34",
+    "output": "God does not treat people unequally. He favors the Jewish people because they are Jewish. He does not dislike the Gentiles because they are Gentile.",
+    "problems": {
+     "unsupported": [
+      "name Jewish",
+      "name Jewish"
+     ]
+    }
+   },
+   {
+    "move": "comment-43",
+    "output": "All the prophets testified to him. Jesus Christ is the fulfillment of the law and the old system. Without him, the promises of salvation and much of the prophetic meaning are almost meaningless.",
+    "problems": {
+     "scripture wording": [
+      "is the fulfillment of the law"
+     ]
+    }
+   }
+  ]
+ },
+ "scripture": {
+  "verses_checked": 7,
+  "wrong": [],
+  "spoken_form_differs": [],
+  "verbatim_percent": 100.0
+ },
+ "commentary_modules": [
+  "Clarke"
+ ],
+ "repetition": {
+  "shared_4grams_with_level0": 0.868,
+  "shared_4grams_with_other_chapter": 0.066,
+  "authored_shared_4grams_with_other_chapter": 0.194
+ }
+}

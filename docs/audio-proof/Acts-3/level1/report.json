@@ -1,0 +1,65 @@
+{
+ "ref": "Acts 3",
+ "level": 1,
+ "words": 842,
+ "audio_minutes": 5.8,
+ "voice_seconds": 38.3,
+ "voice_load_seconds": 0.3,
+ "realtime_factor": 0.11,
+ "voice_peak_rss_bytes": 1073201152,
+ "voices": {
+  "A": 3,
+  "B": 6
+ },
+ "flow_steps": 5,
+ "opus_bytes": 941156,
+ "moves": [
+  "open",
+  "word-hieros",
+  "topic",
+  "comment-6",
+  "cross-6",
+  "comment-16",
+  "word-proph\u0113t\u0113s",
+  "comment-19",
+  "cross-19",
+  "comment-22",
+  "recall",
+  "close"
+ ],
+ "build_packet_seconds": 0.245696,
+ "dart_peak_rss_bytes": 436862976,
+ "checker_load_seconds": 0.719265,
+ "model": "gemma4:e2b",
+ "model_calls": 10,
+ "model_tokens_in": 2567,
+ "model_tokens_out": 295,
+ "model_seconds": 7.596594,
+ "model_loaded_bytes": 7462888434,
+ "checks": {
+  "turns_attempted": 10,
+  "empty_joins": 0,
+  "turns_rejected": 0,
+  "fallback_rate": 0.0,
+  "rejected_by_check": {},
+  "unsupported_before_checks": 0,
+  "unsupported_after_checks": 0,
+  "rejections": []
+ },
+ "scripture": {
+  "verses_checked": 7,
+  "wrong": [],
+  "spoken_form_differs": [],
+  "verbatim_percent": 100.0
+ },
+ "commentary_modules": [
+  "Clarke",
+  "Barnes",
+  "MHCC"
+ ],
+ "repetition": {
+  "shared_4grams_with_level0": 0.911,
+  "shared_4grams_with_other_chapter": 0.101,
+  "authored_shared_4grams_with_other_chapter": 0.217
+ }
+}
