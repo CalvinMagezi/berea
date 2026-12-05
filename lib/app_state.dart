@@ -819,10 +819,11 @@ class AppState extends ChangeNotifier {
   String get middleLiddellPackPath => '${supportDir.path}/lexicon-ml.sqlite';
 
   /// The optional topics pack: Nave's Topical Bible and Torrey's New Topical Textbook, both public
-  /// domain, as lists of passages.
-  static const topicsPackUrl = '$_releases/topics-1/topics.sqlite';
+  /// domain, as lists of passages, with the topics that cite each chapter and those that share a
+  /// topic's passages. `topics-1` was the same without those two lists.
+  static const topicsPackUrl = '$_releases/topics-2/topics.sqlite';
   static const topicsPackBytes = 6 * 1024 * 1024;
-  static const topicsPackSha256 = 'a4683ab324bd118215c8aaf4b66dd5c8a8f0c9fb682bc6a97c969f0524f80c58';
+  static const topicsPackSha256 = '4ece46cf85d619059b5a9c9faee69a9e9ff77ad144d14666f3a5a81da6e25c7a';
   String get topicsPackPath => '${supportDir.path}/topics.sqlite';
 
   /// Downloads a pack only when the user asks, or installs one they picked from a file, which must
@@ -906,7 +907,21 @@ class AppState extends ChangeNotifier {
     detach: db.detachMiddleLiddell,
   );
 
-  Future<void> installTopicsPack({Uint8List? bytes}) => _installPack(
+  /// True while the topics pack is being downloaded or installed, for the first steps card.
+  bool topicsInstalling = false;
+
+  Future<void> installTopicsPack({Uint8List? bytes}) async {
+    topicsInstalling = true;
+    notifyListeners();
+    try {
+      await _installTopicsPack(bytes: bytes);
+    } finally {
+      topicsInstalling = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _installTopicsPack({Uint8List? bytes}) => _installPack(
     bytes: bytes,
     path: topicsPackPath,
     url: topicsPackUrl,

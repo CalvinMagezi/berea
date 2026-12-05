@@ -14,6 +14,12 @@ const listenCommentaryHint =
 const searchTopicsHint =
     "Nave's Topical Bible and Torrey's New Topical Textbook list the passages on a subject, "
     'such as fear or work. They are free, about 4 MB.';
+const searchTopicsOfVerseHint =
+    "Nave's Topical Bible and Torrey's New Topical Textbook list the topics that cite a verse, "
+    'such as John 3:16. They are free, about 4 MB.';
+const searchTopicsOfVerseUpdateHint =
+    'The topics you downloaded earlier cannot list the topics that cite a verse, or the topics '
+    'that share a topic\'s passages. The new file is free, about 4 MB, and replaces the old one.';
 const lexiconHint =
     'The complete Greek lexicon gives the full entry for every New Testament word. It is free, '
     'about 9 MB.';
@@ -26,7 +32,14 @@ class ExtrasHint extends StatelessWidget {
   final AppState state;
   final SettingsPart part;
   final String text;
-  const ExtrasHint({super.key, required this.state, required this.part, required this.text});
+  final String button;
+  const ExtrasHint({
+    super.key,
+    required this.state,
+    required this.part,
+    required this.text,
+    this.button = 'Download in Settings',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +61,7 @@ class ExtrasHint extends StatelessWidget {
                 TextButton(
                   style: TextButton.styleFrom(padding: EdgeInsets.zero),
                   onPressed: () => showSettingsSheet(context, state, show: part),
-                  child: const Text('Download in Settings'),
+                  child: Text(button),
                 ),
               ],
             ),

@@ -103,7 +103,7 @@ void main() {
     expect(again.firstStepsOn, isFalse);
   });
 
-  testWidgets('the card offers both steps, and costs no data until the reader asks', (
+  testWidgets('the card offers its steps, and costs no data until the reader asks', (
     tester,
   ) async {
     final s = await openIn(tester, {});
@@ -187,5 +187,63 @@ void main() {
     await s.setFirstSteps(true);
     await tester.pumpAndSettle();
     expect(find.text('First steps'), findsOneWidget);
+  });
+
+  testWidgets('the topics step shows its size, asks on mobile data, and spends none on Cancel', (
+    tester,
+  ) async {
+    final s = await openIn(tester, {}, connection: ConnectivityResult.mobile);
+    await pump(tester, s);
+
+    expect(find.text('See which topics cite a verse'), findsOneWidget);
+    expect(find.textContaining('Downloaded once, $topicsSize'), findsOneWidget);
+    await tester.tap(find.text('Download the topics'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use mobile data?'), findsOneWidget);
+    expect(find.textContaining("Nave's and Torrey's topics is $topicsSize"), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(s.topicsInstalling, isFalse);
+    expect(s.db.hasTopics, isFalse);
+    expect(find.text('Download the topics'), findsOneWidget);
+  });
+
+  testWidgets('the topics step waits for Wi-Fi when the reader asked it to, and can be cancelled', (
+    tester,
+  ) async {
+    final s = await openIn(tester, {'downloadWifiOnly': true}, connection: ConnectivityResult.mobile);
+    await pump(tester, s);
+
+    await tester.tap(find.text('Download the topics'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(s.dataGuard.isWaiting('topics'), isTrue);
+    expect(find.text('Waiting for Wi-Fi. Cancel'), findsOneWidget);
+
+    await tester.tap(find.text('Waiting for Wi-Fi. Cancel'));
+    await tester.pumpAndSettle();
+    expect(s.dataGuard.isWaiting('topics'), isFalse);
+    expect(find.text('Download the topics'), findsOneWidget);
+  });
+
+  testWidgets('with the topics installed the step is done and says what to search', (tester) async {
+    final s = await openIn(tester, {});
+    sqlite3.open(s.topicsPackPath)
+      ..execute('CREATE TABLE topics(id INTEGER PRIMARY KEY, work TEXT, name TEXT)')
+      ..execute(
+        'CREATE TABLE topic_lines(topic_id INTEGER, ord INTEGER, label TEXT, refs TEXT, PRIMARY KEY(topic_id, ord))',
+      )
+      ..execute(
+        'CREATE TABLE topic_chapters(book INTEGER, chapter INTEGER, topics BLOB, PRIMARY KEY(book, chapter)) WITHOUT ROWID',
+      )
+      ..execute('CREATE TABLE topic_related(topic_id INTEGER PRIMARY KEY, related BLOB)')
+      ..dispose();
+    s.db.attachTopics(s.topicsPackPath);
+    await pump(tester, s);
+
+    expect(find.text('Download the topics'), findsNothing);
+    expect(find.textContaining('Search a verse, such as John 1:1'), findsOneWidget);
+    expect(find.text('Open Search'), findsOneWidget);
   });
 }

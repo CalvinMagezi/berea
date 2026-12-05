@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Topics by verse.** Search a verse, such as John 3:16, and a Topics group lists the topics in
+  Nave's Topical Bible and Torrey's New Topical Textbook that cite it, the verse itself before
+  those that cite only its chapter, each with the author's own words for the line. Open a topic and
+  it lists up to twelve other topics that cite some of the same verses, with how many verses both
+  cite. Both lists are counted from the passages the two books print; Berea writes nothing. They
+  come in the topics pack, now about 200 KB larger (4.0 MB), so a pack downloaded before this
+  offers an update in Settings, and the first steps offer the topics to a new install, asking
+  before it spends mobile data like every other download.
 - **See where a word is, and narrow to it.** A search now shows a strip of 66 bars, one for each
   book in Bible order, as tall as the number of verses in that book that have the words. Tap a bar,
   or drag across them, to narrow everything below to that book; tap it again to widen. Above it,

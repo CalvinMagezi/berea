@@ -8,6 +8,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import 'support/bible.dart';
 
@@ -92,6 +93,25 @@ void main() {
       );
       expect(find.text(label), findsOneWidget);
     }
+  });
+
+  testWidgets('topics from before the verse index offer an update', (
+    tester,
+  ) async {
+    final s = await open(tester, {});
+    final pack = sqlite3.open(s.topicsPackPath)
+      ..execute('CREATE TABLE topics(id INTEGER PRIMARY KEY, work TEXT, name TEXT)')
+      ..execute(
+        'CREATE TABLE topic_lines(topic_id INTEGER, ord INTEGER, label TEXT, refs TEXT, PRIMARY KEY(topic_id, ord))',
+      );
+    s.db.attachTopics(s.topicsPackPath);
+    await openSettings(tester, s, platform: TargetPlatform.android);
+    final update = find.text('Update, $topicsSize');
+    await tester.scrollUntilVisible(update, 200, scrollable: find.byType(Scrollable).last);
+    expect(update, findsOneWidget);
+    expect(find.text('Download, $topicsSize'), findsNothing);
+    expect(find.textContaining('Installed, from before topics could be found by verse'), findsOneWidget);
+    pack.dispose();
   });
 
   testWidgets('a lexicon download on mobile data asks first, and waiting shows on its button', (
