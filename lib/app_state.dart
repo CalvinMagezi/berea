@@ -823,7 +823,7 @@ class AppState extends ChangeNotifier {
   /// topic's passages. `topics-1` was the same without those two lists.
   static const topicsPackUrl = '$_releases/topics-2/topics.sqlite';
   static const topicsPackBytes = 6 * 1024 * 1024;
-  static const topicsPackSha256 = 'abc3521e531827ed5e08c1d69ac6763d189d51194a273d34b2daf62f14e351fb';
+  static const topicsPackSha256 = '4ece46cf85d619059b5a9c9faee69a9e9ff77ad144d14666f3a5a81da6e25c7a';
   String get topicsPackPath => '${supportDir.path}/topics.sqlite';
 
   /// Downloads a pack only when the user asks, or installs one they picked from a file, which must
