@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'book_scope.dart';
+import 'ref_parser.dart';
 import 'search_text.dart';
 
 /// A public domain commentary Berea can carry, with the attribution shown beside its text.
@@ -402,6 +403,63 @@ class CommentaryLibrary {
     'ORDER BY verse_start, id',
     [book, chapter, last, first],
   );
+
+  /// The comments the full-text index matches with [match] (an FTS5 expression) in the books of
+  /// [scope], nearest to [near] first: the same book before another, the same chapter before
+  /// another, then by how many verses away. Book and chapter introductions are left out. At most
+  /// [limit] are read from each pack, so a very common word is answered from the comments nearest
+  /// the verse; [capped] says whether any pack had more than that.
+  ({List<CommentaryEntry> entries, bool capped}) nearestMatching(
+    String match, {
+    required Ref near,
+    BookScope scope = const BookScope.whole(),
+    int limit = 400,
+  }) {
+    final rows = <((int, int, int), CommentaryEntry)>[];
+    var capped = false;
+    final verse = near.verseStart ?? 1;
+    for (final db in _packs.values) {
+      try {
+        final found = db.select(
+          'SELECT e.module, e.book, e.chapter, e.verse_start, e.verse_end, e.html_or_text '
+          'FROM entries_fts f JOIN entries e ON e.id = f.rowid '
+          'WHERE entries_fts MATCH ? AND e.verse_start > 0 AND e.chapter > 0${scope.sqlAnd('e.book')} '
+          'ORDER BY abs(e.book - ?), abs(e.chapter - ?), abs(e.verse_start - ?), e.id LIMIT ?',
+          [match, near.book.id, near.chapter, verse, limit + 1],
+        );
+        if (found.length > limit) capped = true;
+        for (final r in found.take(limit)) {
+          if (_entryOf(r) case final e?) {
+            rows.add((
+              (
+                (e.book - near.book.id).abs(),
+                (e.chapter - near.chapter).abs(),
+                (e.verseStart - verse).abs(),
+              ),
+              e,
+            ));
+          }
+        }
+      } on SqliteException {
+        continue;
+      }
+    }
+    // Dart's sort is not stable, so the order the rows came in is carried in the key.
+    final indexed = [for (var i = 0; i < rows.length; i++) (i, rows[i])];
+    indexed.sort((a, b) {
+      final (ba, ca, va) = a.$2.$1;
+      final (bb, cb, vb) = b.$2.$1;
+      final byDistance = ba != bb
+          ? ba.compareTo(bb)
+          : ca != cb
+          ? ca.compareTo(cb)
+          : va != vb
+          ? va.compareTo(vb)
+          : 0;
+      return byDistance != 0 ? byDistance : a.$1.compareTo(b.$1);
+    });
+    return (entries: [for (final e in indexed) e.$2.$2], capped: capped);
+  }
 
   /// Every comment of [module] across the installed packs, in Bible order.
   List<CommentaryEntry> entriesOf(String module) => _query(

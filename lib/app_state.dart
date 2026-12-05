@@ -16,6 +16,7 @@ import 'appearance.dart';
 import 'daily_practices.dart';
 import 'daily_reminder.dart';
 import 'device.dart';
+import 'explain_entities.dart';
 import 'helper_cleanup.dart';
 import 'backup.dart';
 import 'commentary_packs.dart';
@@ -441,6 +442,48 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  /// What Explain finds for [phrase] on [verse]: the commentary sentences, the earlier verses
+  /// that have the phrase and the topics that cite the verse. It runs off the UI isolate on
+  /// connections of its own, since the open packs belong to this one. The commentary sentences
+  /// beyond the verse's own chapter, and the earlier verses, are those in the books of [scope].
+  Future<Explanation> explain(
+    String phrase,
+    Ref verse, {
+    required String translation,
+    BookScope scope = const BookScope.whole(),
+  }) {
+    final packs = commentary.installedFiles();
+    final path = db.filePath;
+    final topics = topicsPackPath;
+    final query = ExplainPhrase(phrase);
+    Explanation run(BibleDb bible) {
+      final library = CommentaryLibrary();
+      try {
+        for (final (id, file) in packs) {
+          library.open(id, file);
+        }
+        return Explanation(
+          explainInCommentary(library, query, verse, scope: scope),
+          explainInBible(bible, query, verse, translation: translation, scope: scope),
+        );
+      } finally {
+        library.closeAll();
+      }
+    }
+
+    if (path == null) return Future.value(run(db));
+    return Isolate.run(() {
+      final reader = BibleDb(sqlite3.open(path, mode: OpenMode.readOnly));
+      reader.db.execute('PRAGMA mmap_size = $_searchMmapBytes');
+      reader.attachTopics(topics);
+      try {
+        return run(reader);
+      } finally {
+        reader.close();
+      }
+    });
+  }
+
   /// Whether the Bible has [ref]: its chapter, and every verse it names.
   bool verseExists(Ref ref) {
     final from = ref.verseStart;
@@ -510,6 +553,10 @@ class AppState extends ChangeNotifier {
 
   /// Asks the shell to show Plans.
   final openPlansRequest = ValueNotifier<int>(0);
+
+  /// The lookup that ties a phrase of a verse to entries of a reference table, for Explain. Null
+  /// until a table is installed, and then Explain shows no such section.
+  EntityLookup? entityLookup;
 
   /// Asks the shell to show Search, with the keyboard up.
   final openSearchRequest = ValueNotifier<int>(0);

@@ -24,8 +24,8 @@ const wordPressHint = 'Press and hold any word to see its Hebrew or Greek.';
 
 enum _More { thisVerse, studyPage, copy, share }
 
-/// What a selection of verses can do: Highlight, Note, Pray and More, with Words and Commentary
-/// beside them, in a toolbar on a wide screen and in a row of their own on a phone card. On a
+/// What a selection of verses can do: Highlight, Note, Pray and More, with Words, Commentary and
+/// Explain beside them, in a toolbar on a wide screen and in a row of their own on a phone card. On a
 /// phone, swiping the card, or anywhere on the reader while verses are selected, right opens
 /// Commentary and left opens Words.
 class SelectionBar extends StatelessWidget {
@@ -39,6 +39,9 @@ class SelectionBar extends StatelessWidget {
   final VoidCallback onPray;
   final VoidCallback onWords;
   final VoidCallback onCommentary;
+
+  /// Opens Explain: the words of the verse, and where the commentaries and the Bible print them.
+  final VoidCallback onExplain;
   final VoidCallback onThisVerse;
   final VoidCallback onStudyPage;
   final VoidCallback onCopy;
@@ -64,6 +67,7 @@ class SelectionBar extends StatelessWidget {
     required this.onPray,
     required this.onWords,
     required this.onCommentary,
+    required this.onExplain,
     required this.onThisVerse,
     required this.onStudyPage,
     required this.onCopy,
@@ -99,6 +103,7 @@ class SelectionBar extends StatelessWidget {
           icon: const Icon(Icons.library_books_outlined),
           onTap: onCommentary,
         ),
+        _Action(label: 'Explain', icon: const Icon(Icons.manage_search), onTap: onExplain),
       ],
       _moreButton(),
     ];
@@ -159,6 +164,14 @@ class SelectionBar extends StatelessWidget {
                               onTap: onCommentary,
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _StudyButton(
+                              label: 'Explain',
+                              icon: Icons.manage_search,
+                              onTap: onExplain,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -217,7 +230,7 @@ class SelectionBar extends StatelessWidget {
   );
 }
 
-/// Words or Commentary on the phone card: wide, labelled and 48 px high, so the two ways into
+/// Words, Commentary or Explain on the phone card: wide, labelled and 48 px high, so the ways into
 /// study are not hidden behind More.
 class _StudyButton extends StatelessWidget {
   final String label;

@@ -7,6 +7,7 @@ export 'src/catena_index.dart';
 export 'src/citation_guard.dart';
 export 'src/commentary.dart';
 export 'src/csv.dart';
+export 'src/explain.dart';
 export 'src/importers.dart';
 export 'src/notebook_text.dart';
 export 'src/ref_parser.dart';

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'app_state.dart';
 import 'commentary_sheet.dart';
+import 'explain_sheet.dart';
 import 'extras_hint.dart';
 import 'first_run_card.dart';
 import 'interlinear_sheet.dart';
@@ -422,6 +423,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   void _words() => _onePassage('Words', () => showInterlinear(context, s, _selection));
   void _commentary() => _onePassage('Commentary', () => showCommentary(context, s, _selection));
+  void _explain() => _onePassage('Explain', () => showExplain(context, s, _selection));
   /// What stands where the translation prints no verse: where its publisher prints it instead.
   String _emptyVerseLine(int verse) {
     final note = s.db.emptyVerseNote(book.id, chapter, verse, translation: s.settings.translation);
@@ -452,6 +454,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     onPray: () => _onePassage('Pray', _pray),
     onWords: _words,
     onCommentary: _commentary,
+    onExplain: _explain,
     onThisVerse: _thisVerse,
     onStudyPage: () => _onePassage('Study page', _studyPage),
     onCopy: _copy,
