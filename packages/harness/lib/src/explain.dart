@@ -454,8 +454,9 @@ List<String> explainChoices(String text, {bool Function(String word)? isName}) {
         j++;
       }
       var from = i;
-      if (i > 0 && words[i - 1][0]!.toLowerCase() == 'the' && !capital(words[i - 1][0]!))
+      if (i > 0 && words[i - 1][0]!.toLowerCase() == 'the' && !capital(words[i - 1][0]!)) {
         from = i - 1;
+      }
       final phrase = text.substring(words[from].start, words[j].end);
       if (!names.contains(phrase)) names.add(phrase);
       i = j;
