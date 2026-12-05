@@ -54,7 +54,13 @@ Test clips: `~/Documents/berea-proof-out/voice-test/sid0.wav` to `sid9.wav`.
 - A review of the checks found ways through them (names that are also words, `Ṣ`-type letters,
   "chapter three", other quotation marks). They are closed and in the self-test; the counts above
   are from after the fix and did not change.
-- Rerunning gave the same turns at all three levels (checked on Acts 10).
+- Level 0 reproduces. The model levels do not fully: one Acts 10 Level 1 join differed between
+  two runs with the same prompts, temperature 0 and seed 7, so model counts are one sample.
+- Turn durations are in each `report.json`. No turn of 8 words or more had a pace far from the
+  median (0.35 to 0.39 s a word), which argues against cut-off audio but not against garbling.
+- Reused from the repo: `RefParser`, the app's verse paragraph picker, the study packet and the
+  commentary library. `citation_guard` was not used, because every reference in model output is
+  rejected outright; the download pins were checked with `shasum`.
 
 ## Checks that fired
 
@@ -78,10 +84,10 @@ the same checker, so it shows the filter ran, not that nothing is wrong.
 - An earlier run, before short stubs were skipped, gave the model "To him give, etc. Lk 24:27,44."
   and it wrote "Give to him what is due to him. Give to him what is owed. Give to him what is his."
   All three sentences passed.
-- Level 1 joins: 20 accepted, none rejected, none useful. Most are "Let us consider what this
-  passage means for us today", which promises application the brief never gives. Others invent a
+- Level 1 joins: 20 accepted, none rejected, none useful. All 20 open "Let us"; 6 say what the
+  passage means "for us today", promising application the brief never gives. Others invent a
   theme ("the nature of true faith", "how they stayed in place").
-- Level 1 order: it moved the recall into the middle on Acts 10 and played verses out of order.
+- Level 1 order: close to Level 0. On Acts 10 it played a verse 6 word before verse 4.
 
 ## What sounded wrong at Level 0
 

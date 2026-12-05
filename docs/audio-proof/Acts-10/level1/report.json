@@ -59,5 +59,303 @@
   "shared_4grams_with_level0": 0.908,
   "shared_4grams_with_other_chapter": 0.095,
   "authored_shared_4grams_with_other_chapter": 0.175
- }
+ },
+ "turn_durations": [
+  {
+   "turn": 0,
+   "host": "A",
+   "move": "open",
+   "seconds": 2.51,
+   "words": 7
+  },
+  {
+   "turn": 1,
+   "host": "B",
+   "move": "open",
+   "seconds": 15.77,
+   "words": 35
+  },
+  {
+   "turn": 2,
+   "host": "A",
+   "move": "topic",
+   "seconds": 2.81,
+   "words": 9
+  },
+  {
+   "turn": 3,
+   "host": "A",
+   "move": "topic",
+   "seconds": 2.81,
+   "words": 8
+  },
+  {
+   "turn": 4,
+   "host": "B",
+   "move": "topic",
+   "seconds": 3.4,
+   "words": 7
+  },
+  {
+   "turn": 5,
+   "host": "A",
+   "move": "word-xeniz\u014d",
+   "seconds": 2.6,
+   "words": 9
+  },
+  {
+   "turn": 6,
+   "host": "A",
+   "move": "word-xeniz\u014d",
+   "seconds": 2.57,
+   "words": 7
+  },
+  {
+   "turn": 7,
+   "host": "B",
+   "move": "word-xeniz\u014d",
+   "seconds": 7.66,
+   "words": 17
+  },
+  {
+   "turn": 8,
+   "host": "A",
+   "move": "comment-4",
+   "seconds": 3.17,
+   "words": 10
+  },
+  {
+   "turn": 9,
+   "host": "B",
+   "move": "comment-4",
+   "seconds": 13.55,
+   "words": 33
+  },
+  {
+   "turn": 10,
+   "host": "A",
+   "move": "comment-4",
+   "seconds": 2.82,
+   "words": 8
+  },
+  {
+   "turn": 11,
+   "host": "B",
+   "move": "comment-4",
+   "seconds": 12.55,
+   "words": 32
+  },
+  {
+   "turn": 12,
+   "host": "A",
+   "move": "comment-4",
+   "seconds": 1.78,
+   "words": 3
+  },
+  {
+   "turn": 13,
+   "host": "A",
+   "move": "word-metapemp\u014d",
+   "seconds": 2.3,
+   "words": 8
+  },
+  {
+   "turn": 14,
+   "host": "A",
+   "move": "word-metapemp\u014d",
+   "seconds": 4.27,
+   "words": 13
+  },
+  {
+   "turn": 15,
+   "host": "B",
+   "move": "word-metapemp\u014d",
+   "seconds": 7.73,
+   "words": 19
+  },
+  {
+   "turn": 16,
+   "host": "A",
+   "move": "comment-34",
+   "seconds": 3.32,
+   "words": 11
+  },
+  {
+   "turn": 17,
+   "host": "B",
+   "move": "comment-34",
+   "seconds": 8.89,
+   "words": 19
+  },
+  {
+   "turn": 18,
+   "host": "A",
+   "move": "comment-34",
+   "seconds": 4.0,
+   "words": 11
+  },
+  {
+   "turn": 19,
+   "host": "B",
+   "move": "comment-34",
+   "seconds": 30.85,
+   "words": 82
+  },
+  {
+   "turn": 20,
+   "host": "A",
+   "move": "comment-34",
+   "seconds": 2.19,
+   "words": 4
+  },
+  {
+   "turn": 21,
+   "host": "A",
+   "move": "comment-38",
+   "seconds": 3.25,
+   "words": 9
+  },
+  {
+   "turn": 22,
+   "host": "B",
+   "move": "comment-38",
+   "seconds": 14.6,
+   "words": 38
+  },
+  {
+   "turn": 23,
+   "host": "A",
+   "move": "comment-38",
+   "seconds": 3.13,
+   "words": 8
+  },
+  {
+   "turn": 24,
+   "host": "B",
+   "move": "comment-38",
+   "seconds": 32.25,
+   "words": 80
+  },
+  {
+   "turn": 25,
+   "host": "A",
+   "move": "comment-38",
+   "seconds": 1.24,
+   "words": 2
+  },
+  {
+   "turn": 26,
+   "host": "A",
+   "move": "cross-38",
+   "seconds": 3.01,
+   "words": 9
+  },
+  {
+   "turn": 27,
+   "host": "A",
+   "move": "cross-38",
+   "seconds": 3.23,
+   "words": 8
+  },
+  {
+   "turn": 28,
+   "host": "B",
+   "move": "cross-38",
+   "seconds": 17.93,
+   "words": 48
+  },
+  {
+   "turn": 29,
+   "host": "A",
+   "move": "comment-43",
+   "seconds": 3.4,
+   "words": 10
+  },
+  {
+   "turn": 30,
+   "host": "B",
+   "move": "comment-43",
+   "seconds": 10.9,
+   "words": 24
+  },
+  {
+   "turn": 31,
+   "host": "A",
+   "move": "comment-43",
+   "seconds": 3.41,
+   "words": 9
+  },
+  {
+   "turn": 32,
+   "host": "B",
+   "move": "comment-43",
+   "seconds": 51.47,
+   "words": 115
+  },
+  {
+   "turn": 33,
+   "host": "A",
+   "move": "comment-43",
+   "seconds": 1.81,
+   "words": 4
+  },
+  {
+   "turn": 34,
+   "host": "A",
+   "move": "cross-43",
+   "seconds": 2.68,
+   "words": 8
+  },
+  {
+   "turn": 35,
+   "host": "A",
+   "move": "cross-43",
+   "seconds": 3.57,
+   "words": 9
+  },
+  {
+   "turn": 36,
+   "host": "B",
+   "move": "cross-43",
+   "seconds": 13.87,
+   "words": 36
+  },
+  {
+   "turn": 37,
+   "host": "A",
+   "move": "recall",
+   "seconds": 2.96,
+   "words": 10
+  },
+  {
+   "turn": 38,
+   "host": "A",
+   "move": "recall",
+   "seconds": 9.16,
+   "words": 23
+  },
+  {
+   "turn": 39,
+   "host": "B",
+   "move": "recall",
+   "seconds": 5.75,
+   "words": 15
+  },
+  {
+   "turn": 40,
+   "host": "A",
+   "move": "close",
+   "seconds": 2.58,
+   "words": 8
+  },
+  {
+   "turn": 41,
+   "host": "B",
+   "move": "close",
+   "seconds": 18.68,
+   "words": 45
+  }
+ ],
+ "median_seconds_per_word": 0.379,
+ "turns_with_odd_pace": []
 }
