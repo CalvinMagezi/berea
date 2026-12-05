@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:berea/app_state.dart';
 import 'package:berea/commentary_packs.dart';
 import 'package:berea/commentary_sheet.dart';
-import 'package:berea/explain_entities.dart';
 import 'package:berea/explain_sheet.dart';
 import 'package:berea/theme.dart';
 import 'package:berea_harness/berea_harness.dart';
@@ -195,25 +194,27 @@ void main() {
     expect(find.textContaining('one of the plainest words'), findsOneWidget);
   });
 
-  testWidgets('the entry slot shows entries a lookup returns, each with its source and rule', (
+  testWidgets('the lines filed under the phrase come first, each with its source and rule', (
     tester,
   ) async {
     final state = (await tester.runAsync(open))!;
-    state.entityLookup = (phrase, v) => [
-      EntityMatch(
-        title: 'Philip the evangelist',
-        source: 'A test table',
-        rule: 'the heading is a word of your phrase',
-        target: Ref(acts, 6, 5, 5),
-      ),
-    ];
+    sqlite3.open(state.topicsPackPath)
+      ..execute('CREATE TABLE topics(id INTEGER PRIMARY KEY, work TEXT, name TEXT)')
+      ..execute(
+        'CREATE TABLE topic_lines(topic_id INTEGER, ord INTEGER, label TEXT, refs TEXT, PRIMARY KEY(topic_id, ord))',
+      )
+      ..execute("INSERT INTO topics VALUES (1, 'Nave', 'Philip')")
+      ..execute(
+        "INSERT INTO topic_lines VALUES (1, 0, '1. The apostle', '40:10:3:3:10'), "
+        "(1, 1, '3. One of the seven servants', '44:6:5:5:6;44:21:8:8:21')",
+      )
+      ..dispose();
+    state.db.attachTopics(state.topicsPackPath);
     await show(tester, state, phrase: 'Philip');
-    expect(find.text('Philip the evangelist'), findsOneWidget);
-    expect(
-      find.textContaining('A test table · the heading is a word of your phrase'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Points to Acts 6:5'), findsOneWidget);
+    expect(find.text('Filed under \u201cPhilip\u201d · 1'), findsOneWidget);
+    expect(find.textContaining('One of the seven servants'), findsWidgets);
+    expect(find.textContaining("Nave's Topical Bible"), findsWidgets);
+    expect(find.textContaining('tap to open the topic'), findsOneWidget);
   });
 
   testWidgets(
@@ -236,7 +237,10 @@ void main() {
       final names = [
         for (final t in tester.widgetList<ListTile>(find.byType(ListTile))) (t.title as Text).data,
       ];
-      expect(names, ['Philip', 'Evangelists']);
+      expect(names.skip(1), [
+        'Philip',
+        'Evangelists',
+      ], reason: 'the first row is the line filed under the phrase');
     },
   );
 }

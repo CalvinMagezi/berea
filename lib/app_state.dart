@@ -16,7 +16,6 @@ import 'appearance.dart';
 import 'daily_practices.dart';
 import 'daily_reminder.dart';
 import 'device.dart';
-import 'explain_entities.dart';
 import 'helper_cleanup.dart';
 import 'backup.dart';
 import 'commentary_packs.dart';
@@ -455,7 +454,7 @@ class AppState extends ChangeNotifier {
     final packs = commentary.installedFiles();
     final path = db.filePath;
     final topics = topicsPackPath;
-    final query = ExplainPhrase(phrase);
+    final query = ExplainQuery(phrase);
     Explanation run(BibleDb bible) {
       final library = CommentaryLibrary();
       try {
@@ -553,10 +552,6 @@ class AppState extends ChangeNotifier {
 
   /// Asks the shell to show Plans.
   final openPlansRequest = ValueNotifier<int>(0);
-
-  /// The lookup that ties a phrase of a verse to entries of a reference table, for Explain. Null
-  /// until a table is installed, and then Explain shows no such section.
-  EntityLookup? entityLookup;
 
   /// Asks the shell to show Search, with the keyboard up.
   final openSearchRequest = ValueNotifier<int>(0);

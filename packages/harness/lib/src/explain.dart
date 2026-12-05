@@ -1,477 +1,774 @@
-import 'dart:math';
-
-import 'package:sqlite3/sqlite3.dart';
-
 import 'bible_db.dart';
-import 'book_scope.dart';
 import 'books.dart';
-import 'commentary.dart';
-import 'ref_parser.dart';
-import 'search_text.dart';
+import 'explain_aliases.dart';
 import 'topics.dart';
 
-/// "Explain" for a phrase of a verse: the sentences the installed commentaries print that hold the
-/// phrase, the verses before this one that have it, and the topics of Nave and Torrey that cite
-/// the verse. Every item is found by an exact rule and says which; nothing here is written by
-/// Berea, and nothing is scored by a guess.
+/// What the Explain sheet shows for a selected word or phrase: one answer, with where it comes from
+/// and the rule that chose it. Nothing here is written by Berea except the alias list, and each
+/// alias only points into Nave's or Torrey's own lines.
+class ExplainEntry {
+  /// The heading to show: the topic, then the author's own words for the line or numbered entry.
+  final String title;
 
-/// The words a reader asked about, read the way Search reads them: whole words in any case.
-class ExplainPhrase {
-  final String text;
+  /// The work the answer is read from, as [BibleDb.topicWorkName] names it.
+  final String source;
 
-  /// Every word of [text], lower case.
-  final List<String> tokens;
+  /// Why this entry came up, in a sentence the reader can check ("Numbered entry that cites Acts
+  /// 21:8"; "Berea alias: ...").
+  final String rule;
 
-  /// The words that carry the phrase: [tokens] without function words ("the", "of").
-  final List<String> content;
+  /// The passages of the chosen line (or the lines that cite the verse). Empty for a whole topic.
+  final List<TopicRef> refs;
 
-  /// The phrase as whole, consecutive words; null when [text] has no word.
-  final RegExp? exact;
-  final RegExp? _forms;
+  /// The topic in the pack and the lines of it to open: [firstLine] to [lastLine], inclusive, as
+  /// [BibleDb.topicLines] numbers them. Both are -1 for a whole topic.
+  final int topicId;
+  final int firstLine;
+  final int lastLine;
 
-  ExplainPhrase._(this.text, this.tokens, this.content, this.exact, this._forms);
+  /// True when this is one of several the reader has to choose between.
+  final bool ambiguous;
 
-  factory ExplainPhrase(String text) {
-    final tokens = searchTokens(text);
-    final content = [
-      for (final t in tokens)
-        if (!searchStopWords.contains(t)) t,
-    ];
-    return ExplainPhrase._(
-      text.trim(),
-      tokens,
-      content,
-      tokens.isEmpty ? null : phrasePattern(tokens),
-      content.isEmpty ? null : _formsPattern(content),
-    );
-  }
+  /// False for a whole topic, or one of every numbered entry of a topic when nothing said which
+  /// (no verse cited, no extra words). Such entries are left out when another topic narrowed.
+  final bool narrowed;
 
-  /// True for no words at all, or one function word, which every comment has.
-  bool get isTooCommon => tokens.isEmpty || searchIsTooCommon(text);
+  const ExplainEntry({
+    required this.title,
+    required this.source,
+    required this.rule,
+    required this.refs,
+    required this.topicId,
+    this.firstLine = -1,
+    this.lastLine = -1,
+    this.ambiguous = false,
+    this.narrowed = true,
+  });
 
-  /// The words as the index reads them, as one exact phrase.
-  String get match => '"${tokens.join(' ')}"';
+  /// The passage to jump to first, or null for a whole topic.
+  TopicRef? get target => refs.isEmpty ? null : refs.first;
+}
 
-  /// The words of the phrase in [text] when they stand together exactly as asked, as character
-  /// ranges; empty when they do not.
-  List<(int, int)> exactMarks(String text) => [
-    for (final m in exact?.allMatches(text) ?? const <RegExpMatch>[]) (m.start, m.end),
-  ];
+/// Which parts of the lookup run; the spike switches them off one by one to measure each.
+class ExplainOptions {
+  final bool aliases;
+  final bool seeLinks;
+  final bool senses;
+  final bool verseLines;
+  const ExplainOptions({
+    this.aliases = true,
+    this.seeLinks = true,
+    this.senses = true,
+    this.verseLines = true,
+  });
+}
 
-  /// True when [text] has every content word, or a form of it, wherever each stands.
-  bool hasAllForms(String text) {
-    if (_forms == null) return false;
-    final found = {for (final m in _forms.allMatches(text)) _stemOf(m[0]!)};
-    return content.every((w) => found.any((f) => f.startsWith(_stem(w))));
-  }
+const _stop = {'the', 'a', 'an', 'some', 'those', 'these'};
 
-  /// The content words of [text], or forms of them, as character ranges.
-  List<(int, int)> formMarks(String text) => [
-    for (final m in _forms?.allMatches(text) ?? const <RegExpMatch>[]) (m.start, m.end),
-  ];
-
-  static const _minStem = 3;
-
-  static String _stem(String word) {
-    for (final tail in const ['ness', 'ing', 'ies', 'ed', 'es', 'ly', 's', 'y', 'e']) {
-      if (word.endsWith(tail) && word.length - tail.length >= _minStem) {
-        return word.substring(0, word.length - tail.length);
-      }
+/// The lower-case words of [s] with quotes, punctuation, a possessive 's and leading "one of the"
+/// or "the" (anywhere) removed. "one of the Seven" is `[seven]`; "the Lord's brother" is `[lord, brother]`.
+List<String> explainTokens(String s) {
+  final t = s
+      .toLowerCase()
+      .replaceAll('’', "'")
+      .replaceAll(RegExp(r"'\s+s\b"), "'s")
+      .replaceAll(RegExp(r"'s\b"), '')
+      .replaceAll(RegExp(r"s'(?=\s|$)"), 's')
+      .replaceAll(RegExp(r"[^a-z0-9 \-]"), ' ')
+      .replaceAll('-', ' ');
+  final w = t
+      .split(RegExp(r'\s+'))
+      .where((x) => x.isNotEmpty && x != 'the')
+      .toList();
+  while (w.isNotEmpty) {
+    if (_stop.contains(w.first)) {
+      w.removeAt(0);
+    } else if (w.first == 'one' && w.length > 1 && w[1] == 'of') {
+      w.removeAt(0);
+      w.removeAt(0);
+    } else {
+      break;
     }
-    return word;
   }
-
-  static String _stemOf(String found) => found.toLowerCase();
-
-  static RegExp _formsPattern(List<String> words) {
-    final stems = {for (final w in words) _stem(w)}.map(RegExp.escape).join('|');
-    return RegExp(
-      '(?<![\\p{L}\\p{M}\\p{N}])(?:$stems)[\\p{L}\\p{M}\\p{N}]*',
-      unicode: true,
-      caseSensitive: false,
-    );
-  }
+  return w;
 }
 
-/// One sentence of a commentary that holds the phrase, with where it stands.
-class ExplainSentence {
-  final String module;
+String _key(Iterable<String> words) => words.join(' ');
 
-  /// The comment it is from: its book, chapter and the verses the comment covers.
-  final Ref comment;
-  final String text;
-
-  /// Character ranges of [text] that are the phrase, or its words.
-  final List<(int, int)> marks;
-
-  /// True when the sentence has the phrase as asked, whole words in order; false when it has only
-  /// the phrase's content words, or forms of them.
-  final bool exact;
-  const ExplainSentence(this.module, this.comment, this.text, this.marks, {required this.exact});
-}
-
-/// The sentences found, by how near the comment is to the verse.
-class CommentaryExplanation {
-  /// From the comments on the verse itself.
-  final List<ExplainSentence> here;
-
-  /// From comments on the verses just before and after it, in the same chapter.
-  final List<ExplainSentence> nearby;
-
-  /// From other comments in the books asked for, nearest first, exact phrase only.
-  final List<ExplainSentence> elsewhere;
-
-  /// True when [elsewhere] was read from only the nearest of a very common phrase's comments.
-  final bool capped;
-  const CommentaryExplanation(this.here, this.nearby, this.elsewhere, {this.capped = false});
-
-  static const empty = CommentaryExplanation([], [], []);
-
-  bool get isEmpty => here.isEmpty && nearby.isEmpty && elsewhere.isEmpty;
-}
-
-/// How many verses either side of the selected ones count as "nearby".
-const explainNearbyVerses = 3;
-
-/// The longest sentence shown whole; a longer one is cut around the phrase.
-const explainSentenceChars = 420;
-
-final _printedAnnotation = RegExp(r'^\((?:[a-z]|\+\+|[A-Za-z]{1,2})\)\s');
-final _abbreviations = {
-  'vs', 'ver', 'vv', 'ch', 'chap', 'cf', 'viz', 'ibid', 'etc', 'st', 'mt', 'dr', 'mr', 'mrs', //
-  'gr', 'heb', 'lat', 'eng', 'lit', 'sc', 'comp', 'sec', 'no', 'p', 'pp', 'vol', 'ed', 'tr', //
-  'ie', 'eg', 'i.e', 'e.g',
-};
-final _sentenceEnd = RegExp(
-  '([.!?][”’"\')\\]]*)(?:\\s+|(?=\\p{Lu}\\p{Ll}))(?=[“‘"\'(\\[]?(?:\\d{1,3}\\s+)?\\p{Lu})',
-  unicode: true,
-);
-
-/// The sentences of a comment, one line at a time. A line that is only a marginal list of
-/// references and words ("(b) "Philip" Acts 8:26") is not a sentence and is left out. A full stop
-/// after an initial or a short form ("A. R.", "St.", "Gr.") does not end one.
-List<String> commentarySentences(String text) {
-  final out = <String>[];
-  for (final raw in text.split('\n')) {
-    final line = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (line.isEmpty || _printedAnnotation.hasMatch(line)) continue;
-    var from = 0;
-    for (final m in _sentenceEnd.allMatches(line)) {
-      final before = line.substring(from, m.start + 1);
-      if (_endsInAbbreviation(before)) continue;
-      out.add(line.substring(from, m.end).trim());
-      from = m.end;
-    }
-    final rest = line.substring(from).trim();
-    if (rest.isNotEmpty) out.add(rest);
+/// The forms of a one-word-ended key a name could be filed under: as typed, then without its
+/// plural ending, then with one.
+List<String> _variants(String k) {
+  final out = <String>[k];
+  if (k.endsWith('ies') && k.length > 4) {
+    out.add('${k.substring(0, k.length - 3)}y');
   }
+  if (k.endsWith('es') && k.length > 3) out.add(k.substring(0, k.length - 2));
+  if (k.endsWith('s') && k.length > 3) out.add(k.substring(0, k.length - 1));
+  out.add('${k}s');
   return out;
 }
 
-bool _endsInAbbreviation(String before) {
-  if (!before.endsWith('.')) return false;
-  final word = RegExp(r'([\p{L}.]+)\.$', unicode: true).firstMatch(before)?[1];
-  if (word == null) return false;
-  if (word.length == 1 && word.toUpperCase() == word) return true;
-  return _abbreviations.contains(word.toLowerCase());
+const _numberWords = {
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirty',
+  'forty',
+  'fifty',
+  'seventy',
+  'hundred',
+};
+
+final _numbered = RegExp(r'^\d+\.\s');
+final _entity = RegExp(r'&#(\d+);');
+
+String _clean(String s) => s
+    .replaceAllMapped(_entity, (m) => String.fromCharCode(int.parse(m[1]!)))
+    .replaceAll('&amp;', '&')
+    .replaceAll('\u0000', ' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+class _Topic {
+  final int id;
+  final String work;
+  final String name;
+  _Topic(this.id, this.work, this.name);
 }
 
-/// [sentence] cut to at most [explainSentenceChars] around its first mark, at spaces, with an
-/// ellipsis where it was cut; the marks follow the cut.
-(String, List<(int, int)>) _fit(String sentence, List<(int, int)> marks) {
-  if (sentence.length <= explainSentenceChars) return (sentence, marks);
-  final first = marks.isEmpty ? 0 : marks.first.$1;
-  var from = max(0, first - explainSentenceChars ~/ 3);
-  var to = min(sentence.length, from + explainSentenceChars);
-  if (from > 0) {
-    final space = sentence.indexOf(' ', from);
-    if (space >= 0 && space < first) from = space + 1;
+class _Index {
+  /// Key to the topics filed under it, and how: 0 the name itself, 1 an inverted name ("Pilate,
+  /// Pontius"), 2 the words in a bracket ("Eucharist (the Lord's Supper)").
+  final byKey = <String, List<(_Topic, int)>>{};
+  final byExact = <String, _Topic>{};
+  int count = 0;
+}
+
+final _indexes = Expando<_Index>('explain index');
+
+_Index _indexOf(BibleDb db) {
+  final have = _indexes[db];
+  final n =
+      db.db.select('SELECT COUNT(*) AS n FROM tp.topics').first['n'] as int;
+  if (have != null && have.count == n) return have;
+  final idx = _Index()..count = n;
+  void add(String k, _Topic t, int how) {
+    if (k.isEmpty) return;
+    final list = idx.byKey.putIfAbsent(k, () => []);
+    if (!list.any((e) => e.$1.id == t.id)) list.add((t, how));
   }
-  if (to < sentence.length) {
-    final space = sentence.lastIndexOf(' ', to);
-    if (space > first) to = space;
-  }
-  final lead = from > 0 ? '…' : '';
-  final tail = to < sentence.length ? '…' : '';
-  final shift = lead.length - from;
-  return (
-    '$lead${sentence.substring(from, to)}$tail',
-    [
-      for (final (a, b) in marks)
-        if (a >= from && b <= to) (a + shift, b + shift),
-    ],
-  );
-}
 
-int _order(String module) {
-  final i = commentaryModules.indexWhere((m) => m.id == module);
-  return i < 0 ? commentaryModules.length : i;
-}
-
-/// The sentences of [entries] that hold the phrase. With [partial], a sentence that has every
-/// content word of the phrase, in any order or form, is kept too, after the exact ones of its
-/// work. [seen] keeps a sentence a work prints twice, as in comments that overlap, once.
-List<ExplainSentence> _sentencesOf(
-  Iterable<CommentaryEntry> entries,
-  ExplainPhrase phrase,
-  Set<String> seen, {
-  required bool partial,
-}) {
-  final byModule = <String, List<ExplainSentence>>{};
-  for (final e in entries) {
-    final ref = Ref(bookById(e.book), e.chapter, e.verseStart, e.verseEnd);
-    for (final sentence in commentarySentences(e.text)) {
-      var marks = phrase.exactMarks(sentence);
-      final exact = marks.isNotEmpty;
-      if (!exact) {
-        if (!partial || !phrase.hasAllForms(sentence)) continue;
-        marks = phrase.formMarks(sentence);
-      }
-      if (!seen.add('${e.module}\u0000$sentence')) continue;
-      final (shown, shownMarks) = _fit(sentence, marks);
-      byModule
-          .putIfAbsent(e.module, () => [])
-          .add(ExplainSentence(e.module, ref, shown, shownMarks, exact: exact));
+  for (final r in db.db.select(
+    'SELECT id, work, name FROM tp.topics ORDER BY work, id',
+  )) {
+    final t = _Topic(r['id'] as int, r['work'] as String, r['name'] as String);
+    var name = t.name;
+    idx.byExact.putIfAbsent('${t.work}|${name.toLowerCase()}', () => t);
+    final paren = RegExp(r'\(([^)]*)\)').firstMatch(name);
+    if (paren != null) {
+      add(_key(explainTokens(paren[1]!)), t, 2);
+      name = name.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+    }
+    final the = RegExp(r',\s*the\s*$', caseSensitive: false);
+    name = name.replaceAll(the, '');
+    final comma = name.indexOf(',');
+    if (comma > 0) {
+      final first = name.substring(0, comma), rest = name.substring(comma + 1);
+      add(_key(explainTokens(first)), t, 1);
+      add(_key(explainTokens('$rest $first')), t, 1);
+    } else {
+      add(_key(explainTokens(name)), t, 0);
     }
   }
-  final modules = byModule.keys.toList()..sort((a, b) => _order(a).compareTo(_order(b)));
+  _indexes[db] = idx;
+  return idx;
+}
+
+bool _cites(List<TopicRef> refs, int? book, int? chapter, int? verse) {
+  if (book == null || chapter == null || verse == null) return false;
+  for (final r in refs) {
+    if (r.book != book || r.verse == 0) continue;
+    final after =
+        chapter > r.chapter || (chapter == r.chapter && verse >= r.verse);
+    final before =
+        chapter < r.chapterEnd ||
+        (chapter == r.chapterEnd && verse <= r.verseEnd);
+    if (after && before) return true;
+  }
+  return false;
+}
+
+bool _isHeader(TopicLine l) =>
+    _numbered.hasMatch(l.label) ||
+    (l.label == l.label.toUpperCase() && RegExp(r'[A-Z]{2}').hasMatch(l.label));
+
+/// The last line of the section that begins at [start]: a numbered entry or an upper-case heading
+/// without passages runs to the next one; any other line stands alone.
+int _sectionEnd(List<TopicLine> lines, int start) {
+  if (!_isHeader(lines[start])) return start;
+  var end = start;
+  while (end + 1 < lines.length && !_isHeader(lines[end + 1])) {
+    end++;
+  }
+  return end;
+}
+
+List<TopicRef> _sectionRefs(List<TopicLine> lines, int a, int b) => [
+  for (var i = a; i <= b; i++) ...lines[i].refs,
+];
+
+/// The lines of a topic that cite the verse being read (at most three; more says nothing).
+List<ExplainEntry> _verseLines(
+  _Topic topic,
+  List<TopicLine> lines,
+  String name,
+  String source,
+  String head,
+  int how,
+  int? book,
+  int? chapter,
+  int? verse,
+  String at,
+  String rule,
+) {
+  final cite = [
+    for (var i = 0; i < lines.length; i++)
+      if (_cites(lines[i].refs, book, chapter, verse)) i,
+  ];
+  if (cite.isEmpty || cite.length > 3) return const [];
   return [
-    for (final m in modules) ...[
-      ...byModule[m]!.where((s) => s.exact),
-      ...byModule[m]!.where((s) => !s.exact),
-    ],
+    for (final i in cite)
+      ExplainEntry(
+        title: '$name: ${_clean(lines[i].label)}',
+        source: source,
+        rule: '$head$rule; the line that cites $at',
+        refs: lines[i].refs,
+        topicId: topic.id,
+        firstLine: i,
+        lastLine: _sectionEnd(lines, i),
+      ),
   ];
 }
 
-/// The commentary sentences that hold [phrase], for the passage [verse] of the Bible: those in the
-/// comments on the verse, then those in the comments on the [explainNearbyVerses] verses either
-/// side of it, then the exact phrase in other comments of the books in [scope], nearest first.
-CommentaryExplanation explainInCommentary(
-  CommentaryLibrary library,
-  ExplainPhrase phrase,
-  Ref verse, {
-  BookScope scope = const BookScope.whole(),
+final _trailingSee = RegExp(r"\bSee\s+([A-Z][A-Za-z' ]*?)\s*$");
+
+String _where(int? book, int? chapter, int? verse) =>
+    book == null || chapter == null || verse == null
+    ? ''
+    : '${bookById(book).name} $chapter:$verse';
+
+/// What the reader gets for [phrase] read in [book] [chapter]:[verse] (all three optional). The
+/// list is empty when nothing in Nave or Torrey is filed under those words; several entries mean
+/// the words fit more than one and nothing here could tell which (each is then [ExplainEntry.ambiguous]).
+///
+/// The rules, in order: a Berea alias for the words (see `explain_aliases.dart`), else a topic named
+/// by the words (plural, "X, the", an inverted name or a bracket included), following a pure "See X"
+/// topic to X; then for a topic whose entries are numbered ("1. The brother of Herod", "3. One of
+/// the seven servants") the numbered entry that names the extra words or that cites the verse; for
+/// any other topic the lines that cite the verse.
+List<ExplainEntry> explainPhrase(
+  BibleDb db,
+  String phrase, {
+  int? book,
+  int? chapter,
+  int? verse,
+  ExplainOptions options = const ExplainOptions(),
+  int limit = 8,
 }) {
-  if (library.isEmpty || phrase.isTooCommon) return CommentaryExplanation.empty;
-  final first = verse.verseStart ?? 1;
-  final last = verse.verseEnd ?? first;
-  final seen = <String>{};
-  final onVerse = library.forRange(verse.book.id, verse.chapter, first, last);
-  final here = _sentencesOf(onVerse, phrase, seen, partial: true);
-  final around = library
-      .forRange(
-        verse.book.id,
-        verse.chapter,
-        max(1, first - explainNearbyVerses),
-        last + explainNearbyVerses,
-      )
-      .where((e) => !onVerse.any((o) => identical(o, e) || _same(o, e)));
-  final nearby = _sentencesOf(around, phrase, seen, partial: true);
-  final found = library.nearestMatching(phrase.match, near: verse, scope: scope);
-  final elsewhere = _sentencesOf(
-    found.entries.where((e) => !_covers(e, verse.book.id, verse.chapter, first, last)),
-    phrase,
-    seen,
-    partial: false,
-  );
-  return CommentaryExplanation(here, nearby, elsewhere, capped: found.capped);
-}
+  if (!db.hasTopics) return const [];
+  final tokens = explainTokens(phrase);
+  if (tokens.isEmpty) return const [];
+  final idx = _indexOf(db);
+  final at = _where(book, chapter, verse);
+  final shown = phrase.trim();
 
-bool _same(CommentaryEntry a, CommentaryEntry b) =>
-    a.module == b.module &&
-    a.book == b.book &&
-    a.chapter == b.chapter &&
-    a.verseStart == b.verseStart &&
-    a.verseEnd == b.verseEnd;
-
-/// Whether comment [e] is one of those on, or beside, the verses [first] to [last].
-bool _covers(CommentaryEntry e, int book, int chapter, int first, int last) =>
-    e.book == book &&
-    e.chapter == chapter &&
-    e.verseStart <= last + explainNearbyVerses &&
-    e.verseEnd >= first - explainNearbyVerses;
-
-/// The topics of Nave and Torrey that cite a verse, with the author's own words for the lines
-/// that cite it.
-class VerseTopic {
-  final TopicMatch topic;
-  final List<String> labels;
-
-  /// True when the topic names a word of the phrase.
-  final bool namesPhrase;
-  const VerseTopic(this.topic, this.labels, {this.namesPhrase = false});
-}
-
-/// What the Bible database and the topics pack add to an explanation of a phrase.
-class VerseExplanation {
-  /// Verses before the selected ones, within the scope, that have the phrase's exact words, in
-  /// Bible order, read from [translation].
-  final List<Verse> earlier;
-
-  /// Verses of the whole Bible that have the exact words, by book, before any scope: where the
-  /// phrase is. Counted in [translation].
-  final Map<int, int> byBook;
-  final String? translation;
-
-  /// The topics that cite the first selected verse, those that name a word of the phrase first.
-  final List<VerseTopic> topics;
-  const VerseExplanation(this.earlier, this.byBook, this.translation, this.topics);
-
-  static const empty = VerseExplanation([], {}, null, []);
-}
-
-/// The most earlier verses read; a phrase that is in more is shown from the start of the scope.
-const explainEarlierLimit = 400;
-
-/// The topics that cite [book] [chapter]:[verse], read from the lines of Nave and Torrey in the
-/// attached topics pack. A passage that runs from an earlier chapter counts. Those with a name that
-/// holds a word of [phrase] come first, then the rest by name. Empty without the pack.
-List<VerseTopic> topicsCitingVerse(
-  BibleDb bible,
-  int book,
-  int chapter,
-  int verse, [
-  ExplainPhrase? phrase,
-]) {
-  if (!bible.hasTopics) return const [];
-  final words = phrase?.content.toSet() ?? const <String>{};
-  try {
-    final byTopic = <int, ({TopicMatch topic, List<String> labels})>{};
-    for (final r in bible.db.select(
-      'SELECT t.id AS id, t.work AS work, t.name AS name, l.label AS label, l.refs AS refs, '
-      "(SELECT COUNT(*) FROM tp.topic_lines c WHERE c.topic_id = t.id AND c.refs != '') AS n "
-      'FROM tp.topic_lines l JOIN tp.topics t ON t.id = l.topic_id '
-      "WHERE (';' || l.refs) LIKE ?",
-      ['%;$book:%'],
-    )) {
-      final cites = decodeTopicRefs(
-        r['refs'] as String,
-      ).any((p) => p.book == book && _covers2(p, chapter, verse));
-      if (!cites) continue;
-      final id = r['id'] as int;
-      final entry = byTopic.putIfAbsent(
-        id,
-        () => (
-          topic: TopicMatch(id, r['work'] as String, r['name'] as String, r['n'] as int),
-          labels: <String>[],
-        ),
-      );
-      final label = r['label'] as String;
-      if (label.isNotEmpty && !entry.labels.contains(label)) entry.labels.add(label);
+  if (options.aliases) {
+    final key = _key(tokens);
+    final forms = _variants(key).toSet();
+    for (final a in explainAliases) {
+      if (!a.phrases.any(forms.contains)) continue;
+      if (a.books.isNotEmpty && (book == null || !a.books.contains(book))) {
+        continue;
+      }
+      return _prefer(
+        _aliasEntries(db, idx, a, shown, book, chapter, verse, at),
+      ).take(limit).toList();
     }
-    final out = [
-      for (final e in byTopic.values)
-        VerseTopic(
-          e.topic,
-          e.labels,
-          namesPhrase: searchTokens(
-            e.topic.name,
-          ).any((t) => words.any((w) => t == w || (w.length > 3 && t.startsWith(w)))),
+  }
+
+  // A topic named by all of the words, else by the first or last of them with the rest as extra
+  // words that must pick one numbered entry.
+  final found = <(_Topic, int, List<String>)>[];
+  List<String> read = const [];
+  void collect(List<String> words, List<String> extra) {
+    for (final v in _variants(_key(words))) {
+      final es = idx.byKey[v];
+      if (es == null) continue;
+      for (final e in es) {
+        if (!found.any((f) => f.$1.id == e.$1.id)) {
+          found.add((e.$1, e.$2, extra));
+        }
+      }
+      return; // the name as typed wins over its plural or singular
+    }
+  }
+
+  collect(tokens, const []);
+  if (found.isEmpty &&
+      tokens.length > 1 &&
+      _numberWords.contains(tokens.first)) {
+    collect(tokens.sublist(1), const []);
+    if (found.isNotEmpty) {
+      read = [
+        'read "$shown" as "${tokens.sublist(1).join(' ')}", leaving out the number',
+      ];
+    }
+  }
+
+  if (found.isEmpty && options.senses && tokens.length > 1) {
+    for (var n = tokens.length - 1; n >= 1 && found.isEmpty; n--) {
+      collect(tokens.sublist(0, n), tokens.sublist(n));
+    }
+    for (var n = 1; n < tokens.length && found.isEmpty; n++) {
+      collect(tokens.sublist(n), tokens.sublist(0, n));
+    }
+  }
+
+  final out = <ExplainEntry>[];
+  for (final (topic, how, extra) in found) {
+    out.addAll(
+      _topicEntries(
+        db,
+        idx,
+        topic,
+        how,
+        extra,
+        shown,
+        book,
+        chapter,
+        verse,
+        at,
+        options,
+        0,
+        read,
+      ),
+    );
+  }
+  return _prefer(out).take(limit).toList();
+}
+
+/// Entries a rule narrowed push out the ones nothing narrowed.
+List<ExplainEntry> _prefer(List<ExplainEntry> all) {
+  if (!all.any((e) => e.narrowed)) return all;
+  return [
+    for (final e in all)
+      if (e.narrowed) e,
+  ];
+}
+
+String _filedAs(int how) => switch (how) {
+  1 => ', an inverted name',
+  2 => ', the words in its bracket',
+  _ => '',
+};
+
+List<ExplainEntry> _topicEntries(
+  BibleDb db,
+  _Index idx,
+  _Topic topic,
+  int how,
+  List<String> extra,
+  String shown,
+  int? book,
+  int? chapter,
+  int? verse,
+  String at,
+  ExplainOptions options,
+  int hops,
+  List<String> chain,
+) {
+  final lines = db.topicLines(topic.id);
+  final source = BibleDb.topicWorkName(topic.work);
+  final head = chain.isEmpty ? '' : '${chain.join(' → ')} → ';
+
+  // A topic that only says "See X" is followed to X.
+  if (options.seeLinks &&
+      hops < 2 &&
+      lines.isNotEmpty &&
+      lines.every(
+        (l) => l.refs.isEmpty && l.label.toLowerCase().startsWith('see '),
+      )) {
+    final out = <ExplainEntry>[];
+    for (final l in lines) {
+      final target = l.label
+          .substring(4)
+          .split(RegExp(r'\s+,|\s+Also\b|,'))
+          .first
+          .trim();
+      for (final v in _variants(_key(explainTokens(target)))) {
+        for (final e in idx.byKey[v] ?? const <(_Topic, int)>[]) {
+          if (e.$1.work != topic.work || e.$1.id == topic.id) continue;
+          out.addAll(
+            _topicEntries(
+              db,
+              idx,
+              e.$1,
+              e.$2,
+              extra,
+              shown,
+              book,
+              chapter,
+              verse,
+              at,
+              options,
+              hops + 1,
+              [...chain, '${topic.name} (see ${e.$1.name})'],
+            ),
+          );
+        }
+      }
+      if (out.isNotEmpty) break;
+    }
+    if (out.isNotEmpty) return out;
+  }
+
+  final numbered = [
+    for (var i = 0; i < lines.length; i++)
+      if (_numbered.hasMatch(lines[i].label)) i,
+  ];
+  final name = _clean(topic.name);
+
+  ExplainEntry sense(
+    int i,
+    String rule, {
+    bool ambiguous = false,
+    bool narrowed = true,
+  }) {
+    final end = _sectionEnd(lines, i);
+    final inSection = _sectionRefs(lines, i, end);
+    final citing = [
+      for (var j = i; j <= end; j++)
+        if (_cites(lines[j].refs, book, chapter, verse)) ...lines[j].refs,
+    ];
+    final refs = citing.isNotEmpty
+        ? citing
+        : (lines[i].refs.isNotEmpty
+              ? lines[i].refs
+              : inSection.take(6).toList());
+    return ExplainEntry(
+      title: '$name: ${_clean(lines[i].label)}',
+      source: source,
+      rule: '$head$rule',
+      refs: refs,
+      topicId: topic.id,
+      firstLine: i,
+      lastLine: end,
+      ambiguous: ambiguous,
+      narrowed: narrowed,
+    );
+  }
+
+  // A numbered entry that only says "See X" (4. Whose surname was Mark See MARK) lends X's lines
+  // that cite the verse, or X itself when [whole].
+  List<ExplainEntry> lend(int i, {required bool whole}) {
+    if (!options.seeLinks ||
+        _sectionRefs(lines, i, _sectionEnd(lines, i)).isNotEmpty) {
+      return const [];
+    }
+    final m = _trailingSee.firstMatch(_clean(lines[i].label));
+    if (m == null) return const [];
+    final out = <ExplainEntry>[];
+    for (final v in _variants(_key(explainTokens(m[1]!)))) {
+      final es = idx.byKey[v];
+      if (es == null) continue;
+      for (final e in es) {
+        if (e.$1.work != topic.work || e.$1.id == topic.id) continue;
+        final why =
+            'Name match on "${topic.name}"; numbered entry ${lines[i].label.split('.').first} says "See ${e.$1.name}"';
+        final cite = _verseLines(
+          e.$1,
+          db.topicLines(e.$1.id),
+          _clean(e.$1.name),
+          source,
+          head,
+          e.$2,
+          book,
+          chapter,
+          verse,
+          at,
+          why,
+        );
+        if (cite.isNotEmpty) {
+          out.addAll(cite);
+        } else if (whole) {
+          out.add(
+            ExplainEntry(
+              title: _clean(e.$1.name),
+              source: source,
+              rule: '$head$why',
+              refs: const [],
+              topicId: e.$1.id,
+              narrowed: false,
+            ),
+          );
+        }
+      }
+      break;
+    }
+    return out;
+  }
+
+  if (options.senses && numbered.length >= 2) {
+    final words = [
+      for (final w in extra)
+        if (w.length >= 3 && w != 'the') w,
+    ];
+    if (words.isNotEmpty) {
+      var named = [
+        for (final i in numbered)
+          if (words.every(
+            (w) => _clean(lines[i].label).toLowerCase().contains(w),
+          ))
+            i,
+      ];
+      if (named.length > 1) {
+        // Prefer the entry whose heading begins with the words or sends the reader to them.
+        final w = words.join(' ');
+        final best = [
+          for (final i in named)
+            if (_clean(lines[i].label)
+                    .toLowerCase()
+                    .replaceFirst(RegExp(r'^\d+\.\s*'), '')
+                    .startsWith(w) ||
+                _clean(lines[i].label).toLowerCase().endsWith('see $w'))
+              i,
+        ];
+        if (best.isNotEmpty) named = best;
+      }
+      if (named.isNotEmpty) {
+        final out = <ExplainEntry>[];
+        for (final i in named) {
+          final lentLines = lend(i, whole: true);
+          out.addAll(
+            lentLines.isNotEmpty
+                ? lentLines
+                : [
+                    sense(
+                      i,
+                      'Name match on "${topic.name}"${_filedAs(how)}; the numbered entry whose heading has "${words.join(' ')}"',
+                      ambiguous: named.length > 1,
+                    ),
+                  ],
+          );
+        }
+        return out;
+      }
+    }
+    final citing = [
+      for (final i in numbered)
+        if (_sectionRefs(
+          lines,
+          i,
+          _sectionEnd(lines, i),
+        ).any((r) => _cites([r], book, chapter, verse)))
+          i,
+    ];
+    if (citing.isNotEmpty) {
+      return [
+        for (final i in citing)
+          sense(
+            i,
+            'Name match on "${topic.name}"${_filedAs(how)}; the numbered entry that cites $at',
+            ambiguous: citing.length > 1,
+          ),
+      ];
+    }
+    final lent = [for (final i in numbered) ...lend(i, whole: false)];
+    if (lent.isNotEmpty) return lent;
+    if (words.isNotEmpty) {
+      return const []; // extra words that no entry has: not this topic
+    }
+    return [
+      for (final i in numbered)
+        sense(
+          i,
+          'Name match on "${topic.name}"${_filedAs(how)}; ${numbered.length} numbered entries and none cites ${at.isEmpty ? 'a verse you are reading' : at}',
+          ambiguous: true,
+          narrowed: false,
         ),
     ];
-    out.sort((a, b) {
-      if (a.namesPhrase != b.namesPhrase) return a.namesPhrase ? -1 : 1;
-      final byName = a.topic.name.toLowerCase().compareTo(b.topic.name.toLowerCase());
-      return byName != 0 ? byName : a.topic.work.compareTo(b.topic.work);
-    });
-    return out;
-  } on SqliteException {
-    return const [];
   }
-}
+  if (extra.isNotEmpty && numbered.length < 2) {
+    return const []; // extra words need numbered entries to pick from
+  }
 
-/// Whether passage [r] covers [chapter]:[verse]; a whole chapter covers all of its verses.
-bool _covers2(TopicRef r, int chapter, int verse) {
-  final startVerse = r.verse == 0 ? 1 : r.verse;
-  final endChapter = r.chapterEnd < r.chapter ? r.chapter : r.chapterEnd;
-  const endOfChapter = 1 << 20;
-  final endVerse = r.verseEnd == 0 ? endOfChapter : r.verseEnd;
-  if (chapter < r.chapter || chapter > endChapter) return false;
-  if (chapter == r.chapter && verse < startVerse) return false;
-  if (chapter == endChapter && verse > endVerse) return false;
-  return true;
-}
-
-/// The verses before [verse] with the exact words of [phrase], within [scope], and where in the
-/// Bible the exact words are; with the topics that cite [verse].
-VerseExplanation explainInBible(
-  BibleDb bible,
-  ExplainPhrase phrase,
-  Ref verse, {
-  String translation = defaultTranslation,
-  BookScope scope = const BookScope.whole(),
-}) {
-  if (phrase.isTooCommon) return VerseExplanation.empty;
-  final first = verse.verseStart ?? 1;
-  final found = bible.searchResult(
-    phrase.text,
-    translation: translation,
-    perGroup: explainEarlierLimit,
-    scope: scope,
-  );
-  final exact = found.groups.where((g) => g.label == 'Exact words');
-  bool before(Verse v) => v.book.id != verse.book.id
-      ? v.book.id < verse.book.id
-      : v.chapter != verse.chapter
-      ? v.chapter < verse.chapter
-      : v.verse < first;
-  final earlier = [
-    for (final g in exact)
-      for (final v in g.verses)
-        if (before(v)) v,
+  if (options.verseLines) {
+    final cite = _verseLines(
+      topic,
+      lines,
+      name,
+      source,
+      head,
+      how,
+      book,
+      chapter,
+      verse,
+      at,
+      'Name match on "${topic.name}"${_filedAs(how)}',
+    );
+    if (cite.isNotEmpty) return cite;
+  }
+  return [
+    ExplainEntry(
+      title: name,
+      source: source,
+      rule: '${head}Name match on "${topic.name}"${_filedAs(how)}',
+      refs: const [],
+      topicId: topic.id,
+      narrowed: false,
+    ),
   ];
-  return VerseExplanation(
-    earlier,
-    found.byBook,
-    found.countedIn,
-    topicsCitingVerse(bible, verse.book.id, verse.chapter, first, phrase),
-  );
 }
 
-/// The capitalised names and titles of [text], and the other words of it, as phrases a reader can
-/// ask about: "Philip", "the Seven". A capitalised word that opens a sentence is offered only
-/// when the Bible's own lexicon has it as a name. Names come first, in the order they stand, then
-/// the other words that carry the sense, each once.
-List<String> explainChoices(String text, {bool Function(String word)? isName}) {
-  final words = RegExp(r"[\p{L}\p{M}][\p{L}\p{M}'’]*", unicode: true).allMatches(text).toList();
-  final names = <String>[];
-  final others = <String>[];
-  bool capital(String w) => RegExp(r'^\p{Lu}', unicode: true).hasMatch(w);
-  var sentenceStart = true;
-  for (var i = 0; i < words.length; i++) {
-    final w = words[i][0]!;
-    final gap = i == 0 ? '' : text.substring(words[i - 1].end, words[i].start);
-    if (i > 0 && RegExp(r'[.!?:]').hasMatch(gap)) sentenceStart = true;
-    final isTitleCase = capital(w);
-    final opens = sentenceStart;
-    sentenceStart = false;
-    if (isTitleCase && (!opens || (isName?.call(w) ?? false))) {
-      // A run of capitalised words stays together ("Holy Spirit"); a "the" before it comes along.
-      var j = i;
-      while (j + 1 < words.length &&
-          capital(words[j + 1][0]!) &&
-          RegExp(r'^\s+$').hasMatch(text.substring(words[j].end, words[j + 1].start))) {
-        j++;
+List<ExplainEntry> _aliasEntries(
+  BibleDb db,
+  _Index idx,
+  ExplainAlias a,
+  String shown,
+  int? book,
+  int? chapter,
+  int? verse,
+  String at,
+) {
+  final made = <(AliasTarget, ExplainEntry)>[];
+  for (final t in a.targets) {
+    final topic = idx.byExact['${t.work}|${t.topic.toLowerCase()}'];
+    if (topic == null) continue;
+    final lines = db.topicLines(topic.id);
+    final source = BibleDb.topicWorkName(topic.work);
+    final said =
+        'Berea list: "$shown" is filed with ${topic.work}\'s "${topic.name}"';
+    int? at0;
+    if (t.sense != null) {
+      var n = 0;
+      for (var i = 0; i < lines.length; i++) {
+        if (_numbered.hasMatch(lines[i].label) && ++n == t.sense) {
+          at0 = i;
+          break;
+        }
       }
-      var from = i;
-      if (i > 0 && words[i - 1][0]!.toLowerCase() == 'the' && !capital(words[i - 1][0]!)) {
-        from = i - 1;
+    } else if (t.line != null) {
+      for (var i = 0; i < lines.length; i++) {
+        if (_clean(
+          lines[i].label,
+        ).toLowerCase().startsWith(t.line!.toLowerCase())) {
+          at0 = i;
+          break;
+        }
       }
-      final phrase = text.substring(words[from].start, words[j].end);
-      if (!names.contains(phrase)) names.add(phrase);
-      i = j;
-      continue;
     }
-    final lower = w.toLowerCase().replaceAll('’', "'");
-    if (searchStopWords.contains(lower) || lower.length < 3) continue;
-    if (!others.contains(lower)) others.add(lower);
+    if ((t.sense != null || t.line != null) && at0 == null) continue;
+    if (at0 == null) {
+      final cite = _verseLines(
+        topic,
+        lines,
+        _clean(topic.name),
+        source,
+        '',
+        0,
+        book,
+        chapter,
+        verse,
+        at,
+        said,
+      );
+      if (cite.isNotEmpty) {
+        for (final e in cite) {
+          made.add((t, e));
+        }
+      } else {
+        made.add((
+          t,
+          ExplainEntry(
+            title: _clean(topic.name),
+            source: source,
+            rule: said,
+            refs: const [],
+            topicId: topic.id,
+            narrowed: false,
+          ),
+        ));
+      }
+    } else {
+      final end = _sectionEnd(lines, at0);
+      final inSection = _sectionRefs(lines, at0, end);
+      made.add((
+        t,
+        ExplainEntry(
+          title: '${_clean(topic.name)}: ${_clean(lines[at0].label)}',
+          source: source,
+          rule: '$said, "${_clean(lines[at0].label)}"',
+          refs: lines[at0].refs.isNotEmpty
+              ? lines[at0].refs
+              : inSection.take(6).toList(),
+          topicId: topic.id,
+          firstLine: at0,
+          lastLine: end,
+        ),
+      ));
+    }
   }
-  return [...names, ...others];
-}
-
-/// Everything Explain finds for a phrase on a verse.
-class Explanation {
-  final CommentaryExplanation commentary;
-  final VerseExplanation bible;
-  const Explanation(this.commentary, this.bible);
+  if (a.byVerse && made.length > 1) {
+    final citing = [
+      for (final m in made)
+        if (m.$2.firstLine >= 0
+            ? _sectionRefs(
+                db.topicLines(m.$2.topicId),
+                m.$2.firstLine,
+                m.$2.lastLine,
+              ).any((r) => _cites([r], book, chapter, verse))
+            : db
+                  .topicLines(m.$2.topicId)
+                  .any((l) => _cites(l.refs, book, chapter, verse)))
+          m.$2,
+    ];
+    if (citing.isNotEmpty) {
+      return [
+        for (final e in citing)
+          ExplainEntry(
+            title: e.title,
+            source: e.source,
+            rule: '${e.rule}; the one that cites $at',
+            refs: e.refs,
+            topicId: e.topicId,
+            firstLine: e.firstLine,
+            lastLine: e.lastLine,
+            ambiguous: citing.length > 1,
+          ),
+      ];
+    }
+    return [
+      for (final m in made)
+        ExplainEntry(
+          title: m.$2.title,
+          source: m.$2.source,
+          rule:
+              '${m.$2.rule}; none of these cites ${at.isEmpty ? 'a verse you are reading' : at}',
+          refs: m.$2.refs,
+          topicId: m.$2.topicId,
+          firstLine: m.$2.firstLine,
+          lastLine: m.$2.lastLine,
+          ambiguous: true,
+        ),
+    ];
+  }
+  return [for (final m in made) m.$2];
 }

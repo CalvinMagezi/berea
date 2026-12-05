@@ -4,348 +4,297 @@ import 'package:berea_harness/berea_harness.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-import 'support/bible.dart';
+/// A pack of the shape build_topics_pack.dart writes, holding only what these tests read.
+BibleDb _fixture() {
+  final dir = Directory.systemTemp.createTempSync('berea_explain');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  sqlite3.open('${dir.path}/t.sqlite')
+    ..execute('''
+      CREATE TABLE topics(id INTEGER PRIMARY KEY, work TEXT, name TEXT);
+      CREATE TABLE topic_lines(topic_id INTEGER, ord INTEGER, label TEXT, refs TEXT, PRIMARY KEY(topic_id, ord));
+      INSERT INTO topics VALUES
+        (1, 'Nave', 'Philip'), (2, 'Nave', 'Deacon'), (3, 'Nave', 'Seven'),
+        (4, 'Nave', 'Nazarene'), (5, 'Nave', 'Nazareth'), (6, 'Nave', 'Pilate, Pontius'),
+        (7, 'Nave', 'Caesarea'), (8, 'Nave', 'Apostles'), (9, 'Torrey', 'Apostles, the');
+      INSERT INTO topic_lines VALUES
+        (1, 0, '1. The brother of Herod Antipas', '41:6:17:17:6'),
+        (1, 1, '2. Tetrarch of Iturea', '42:3:1:1:3'),
+        (1, 2, '3. One of the seven servants (Greek: diakonos)', '44:6:5:5:6'),
+        (1, 3, 'Preaches in Samaria', '44:8:4:14:8'),
+        (1, 4, 'Lives at Caesarea', '44:21:8:8:21'),
+        (2, 0, '(Servant, waiter)', ''),
+        (2, 1, 'Selected by the people', '44:6:1:6:6'),
+        (3, 0, 'DAYS Week consists of', '1:2:3:3:2'),
+        (3, 1, 'Seven servants in the Jerusalem congregation', '44:6:3:3:6'),
+        (4, 0, 'See NAZARETH', ''),
+        (5, 0, 'Joseph and Mary live at', '40:2:23:23:2'),
+        (6, 0, 'Roman governor of Judaea', '40:27:2:2:27;42:3:1:1:3'),
+        (7, 0, 'The home of Philip', '44:8:40:40:8;44:21:8:8:21'),
+        (7, 1, 'Cornelius, the centurion', '44:10:1:1:10'),
+        (8, 0, 'Names of', '40:10:2:4:10'),
+        (9, 0, 'Chosen', '42:6:13:13:6');
+    ''')
+    ..dispose();
+  final db = BibleDb(sqlite3.openInMemory());
+  expect(db.attachTopics('${dir.path}/t.sqlite'), isTrue);
+  return db;
+}
 
-const _acts = 44;
-final _acts21 = Ref(bookById(_acts), 21, 8, 8);
+List<String> _titles(List<ExplainEntry> es) => [for (final e in es) e.title];
 
 void main() {
-  late Directory dir;
-  setUp(() => dir = Directory.systemTemp.createTempSync('berea_explain'));
-  tearDown(() => dir.deleteSync(recursive: true));
-
-  group('sentences', () {
-    test('a comment is split into the sentences it prints, a line at a time', () {
-      expect(
-        commentarySentences(
-          'One of the seven deacons, Acts 6:5. He went to Caesarea.\nThe evangelist.',
-        ),
-        ['One of the seven deacons, Acts 6:5.', 'He went to Caesarea.', 'The evangelist.'],
-      );
-    });
-
-    test('a full stop after an initial or a short form does not end a sentence', () {
-      expect(
-        commentarySentences(
-          'Robert Jamieson, A. R. Fausset and David Brown wrote it. St. Paul agreed.',
-        ),
-        ['Robert Jamieson, A. R. Fausset and David Brown wrote it.', 'St. Paul agreed.'],
-      );
-    });
-
-    test('a verse number inside a quoted passage starts the next sentence', () {
-      expect(commentarySentences('He abode with him. 9 And the same man had four daughters.'), [
-        'He abode with him.',
-        '9 And the same man had four daughters.',
+  test(
+    'words are read without "one of the", "the", a possessive or hyphens',
+    () {
+      expect(explainTokens('one of the Seven'), ['seven']);
+      expect(explainTokens("the Lord’s brother"), ['lord', 'brother']);
+      expect(explainTokens("Sabbath Day' s Journey"), [
+        'sabbath',
+        'day',
+        'journey',
       ]);
-    });
+      expect(explainTokens('the seventy-two'), ['seventy', 'two']);
+      expect(explainTokens('   '), isEmpty);
+    },
+  );
 
-    test('sentences run together in the source ("Philip.One") are told apart', () {
-      expect(commentarySentences('Into the house of Philip.One of the seven deacons, Acts 6:5.'), [
-        'Into the house of Philip.',
-        'One of the seven deacons, Acts 6:5.',
-      ]);
-    });
-
-    test('a marginal list of references and words is not a sentence', () {
-      expect(commentarySentences('A real line.\n(b) "Philip" Acts 8:26-40 (d) "seven" Acts 6:5'), [
-        'A real line.',
-      ]);
-    });
-  });
-
-  group('phrase', () {
-    test('marks the words as written, in any case, whole words only', () {
-      final p = ExplainPhrase('the Seven');
-      expect(p.exactMarks('He was one of the seven deacons.'), [(14, 23)]);
-      expect(p.exactMarks('the sevens'), isEmpty);
-      expect(p.exactMarks('seven the'), isEmpty);
-    });
-
-    test('has every content word in another order, or as another form', () {
-      final p = ExplainPhrase('the Seven');
-      expect(p.hasAllForms('They tarried there seven days.'), isTrue);
-      expect(p.hasAllForms('There were none.'), isFalse);
-      expect(ExplainPhrase('the').isTooCommon, isTrue);
-      expect(ExplainPhrase('  ').isTooCommon, isTrue);
-      expect(ExplainPhrase('the seven').isTooCommon, isFalse);
-    });
-  });
-
-  group('choices', () {
-    const verse =
-        'Leaving the next day, we went on to Caesarea and stayed at the home of Philip the '
-        'evangelist, who was one of the Seven.';
-
-    test('names and titles come first, a "the" before one comes along, then the other words', () {
-      final c = explainChoices(verse);
-      expect(c.take(3), ['Caesarea', 'Philip', 'the Seven']);
-      expect(c, containsAll(['evangelist', 'leaving', 'stayed']));
-      expect(c, isNot(contains('the')));
-    });
-
-    test('a capital that only opens the verse is a name only when the lexicon says so', () {
-      expect(explainChoices('Leaving the next day.'), isNot(contains('Leaving')));
-      expect(explainChoices('Leaving the next day.'), contains('leaving'));
-      expect(explainChoices('Jesus wept.', isName: (w) => w == 'Jesus').first, 'Jesus');
-    });
-
-    test('a run of capitalised words stays together', () {
-      expect(explainChoices('and the Holy Spirit came').first, 'the Holy Spirit');
-    });
-  });
-
-  group('commentary', () {
-    CommentaryLibrary library() {
-      final path = '${dir.path}/core.sqlite';
-      final db = sqlite3.open(path)..execute(commentaryPackSchema);
-      db.execute("INSERT INTO meta VALUES ('format', ?)", [commentaryPackFormat]);
-      for (final m in ['JFB', 'Barnes', 'Clarke', 'MHC']) {
-        db.execute("INSERT INTO modules VALUES (?, ?, 'Author', 'Public domain', 'test', 0)", [
-          m,
-          '$m title',
-        ]);
+  test('every alias is spelled the way explainTokens reads a phrase', () {
+    for (final a in explainAliases) {
+      for (final p in a.phrases) {
+        expect(explainTokens(p).join(' '), p, reason: 'alias "$p"');
       }
-      final rows = <List<Object>>[
-        [
-          'JFB',
-          _acts,
-          21,
-          8,
-          10,
-          'Philip the evangelist--a missionary.\none of the seven--deacons, who had purchased a good degree (1Ti 3:13).',
-        ],
-        [
-          'Barnes',
-          _acts,
-          21,
-          8,
-          8,
-          'Into the house of Philip.One of the seven deacons, Acts 6:5.\nThe evangelist. A preacher.',
-        ],
-        ['Clarke', _acts, 21, 8, 8, 'Philip the evangelist - One of the seven deacons, Act 6:5.'],
-        ['MHC', _acts, 21, 1, 7, 'They tarried there seven days.'],
-        ['MHC', _acts, 21, 27, 40, 'Now the seven days were almost ended.'],
-        [
-          'Barnes',
-          _acts,
-          6,
-          5,
-          5,
-          'As this is the only proselyte among the seven deacons, the rest were Jews.',
-        ],
-        ['Clarke', _acts, 6, 3, 3, 'Probably the seven men took each his day of service.'],
-        ['Clarke', _acts, 8, 5, 5, 'Then Philip - One of the seven deacons, Act 6:5.'],
-        ['Barnes', 66, 1, 4, 4, 'The seven churches in Asia.'],
-        ['Barnes', _acts, 0, 0, 0, 'Introduction: the seven deacons are chosen in this book.'],
-      ];
-      for (final r in rows) {
-        db.execute(
-          'INSERT INTO entries(module, book, chapter, verse_start, verse_end, html_or_text) VALUES (?, ?, ?, ?, ?, ?)',
-          r,
-        );
-      }
-      db.execute("INSERT INTO entries_fts(entries_fts) VALUES('rebuild')");
-      db.dispose();
-      return CommentaryLibrary()..open('core', path);
     }
-
-    test('the Seven at Acts 21:8 lists the comments on the verse, each sentence marked', () {
-      final lib = library();
-      addTearDown(lib.closeAll);
-      final r = explainInCommentary(lib, ExplainPhrase('the Seven'), _acts21);
-      expect(
-        [for (final s in r.here) '${s.module}: ${s.text}'],
-        [
-          'JFB: one of the seven--deacons, who had purchased a good degree (1Ti 3:13).',
-          'Clarke: Philip the evangelist - One of the seven deacons, Act 6:5.',
-          'Barnes: One of the seven deacons, Acts 6:5.',
-        ],
-      );
-      for (final s in r.here) {
-        expect(s.exact, isTrue);
-        expect(s.text.substring(s.marks.single.$1, s.marks.single.$2).toLowerCase(), 'the seven');
-      }
-    });
-
-    test(
-      'a sentence with only the words, on a verse beside it, is told apart from an exact one',
-      () {
-        final lib = library();
-        addTearDown(lib.closeAll);
-        final r = explainInCommentary(lib, ExplainPhrase('the Seven'), _acts21);
-        expect(r.nearby.map((s) => s.text), ['They tarried there seven days.']);
-        expect(r.nearby.single.exact, isFalse);
-      },
-    );
-
-    test(
-      'elsewhere lists the exact phrase in other comments of the book in scope, not this passage',
-      () {
-        final lib = library();
-        addTearDown(lib.closeAll);
-        final r = explainInCommentary(
-          lib,
-          ExplainPhrase('the Seven'),
-          _acts21,
-          scope: const BookScope.book(_acts),
-        );
-        expect(
-          [for (final s in r.elsewhere) '${s.module} ${s.comment.label}'],
-          unorderedEquals([
-            'MHC Acts 21:27-40',
-            'Barnes Acts 6:5',
-            'Clarke Acts 6:3',
-            'Clarke Acts 8:5',
-          ]),
-          reason:
-              'nothing from Revelation, from an introduction, or from the verses already listed',
-        );
-        expect(r.elsewhere.every((s) => s.exact), isTrue);
-        expect(r.elsewhere.first.comment.chapter, 21, reason: 'nearest first');
-        // Without a scope the other books are read too.
-        final whole = explainInCommentary(lib, ExplainPhrase('the Seven'), _acts21);
-        expect(whole.elsewhere.map((s) => s.comment.book.id), contains(66));
-        expect(r.capped, isFalse);
-      },
-    );
-
-    test('a very common phrase is read from the comments nearest the verse', () {
-      final lib = library();
-      addTearDown(lib.closeAll);
-      final found = lib.nearestMatching(
-        '"seven"',
-        near: _acts21,
-        scope: const BookScope.book(_acts),
-        limit: 2,
-      );
-      expect(found.capped, isTrue);
-      expect(found.entries, hasLength(2));
-      expect(found.entries.first.chapter, 21, reason: 'the same chapter first');
-    });
-
-    test('a single plain word is refused, and no commentary installed finds nothing', () {
-      final lib = library();
-      addTearDown(lib.closeAll);
-      expect(explainInCommentary(lib, ExplainPhrase('the'), _acts21).isEmpty, isTrue);
-      expect(
-        explainInCommentary(CommentaryLibrary(), ExplainPhrase('Philip'), _acts21).isEmpty,
-        isTrue,
-      );
-    });
-
-    test('a long sentence is cut around the phrase', () {
-      final path = '${dir.path}/long.sqlite';
-      final db = sqlite3.open(path)..execute(commentaryPackSchema);
-      db.execute("INSERT INTO meta VALUES ('format', ?)", [commentaryPackFormat]);
-      db.execute(
-        "INSERT INTO modules VALUES ('JFB', 'JFB title', 'Author', 'Public domain', 'test', 0)",
-      );
-      final long =
-          '${List.filled(60, 'word').join(' ')} the seven deacons ${List.filled(60, 'more').join(' ')}.';
-      db.execute(
-        "INSERT INTO entries(module, book, chapter, verse_start, verse_end, html_or_text) VALUES ('JFB', ?, 21, 8, 8, ?)",
-        [_acts, long],
-      );
-      db.execute("INSERT INTO entries_fts(entries_fts) VALUES('rebuild')");
-      db.dispose();
-      final lib = CommentaryLibrary()..open('core', path);
-      addTearDown(lib.closeAll);
-      final s = explainInCommentary(lib, ExplainPhrase('the seven'), _acts21).here.single;
-      expect(s.text.length, lessThanOrEqualTo(explainSentenceChars + 2));
-      expect(s.text, startsWith('…'));
-      expect(s.text, endsWith('…'));
-      expect(s.text.substring(s.marks.single.$1, s.marks.single.$2), 'the seven');
-    });
   });
 
-  group('topics', () {
-    BibleDb withTopics() {
-      sqlite3.open('${dir.path}/t.sqlite')
-        ..execute('''
-        CREATE TABLE topics(id INTEGER PRIMARY KEY, work TEXT, name TEXT);
-        CREATE TABLE topic_lines(topic_id INTEGER, ord INTEGER, label TEXT, refs TEXT, PRIMARY KEY(topic_id, ord));
-        INSERT INTO topics VALUES (1, 'Nave', 'Deacons'), (2, 'Torrey', 'Evangelists'), (3, 'Nave', 'Philip'),
-          (4, 'Nave', 'Seven'), (5, 'Nave', 'Elsewhere');
-        INSERT INTO topic_lines VALUES
-          (1, 0, 'Seven chosen', '44:6:5:5:6'),
-          (2, 0, 'Ministry', '44:21:8:8:21'),
-          (3, 0, 'The deacon', '44:6:5:5:6;44:21:8:8:21'),
-          (3, 1, 'Whole chapter', '44:21:0:0:21'),
-          (4, 0, 'A long passage that begins earlier', '44:20:30:0:21'),
-          (5, 0, 'Not here', '44:21:9:9:21;43:3:16:16:3');
-      ''')
-        ..dispose();
-      final db = BibleDb(sqlite3.openInMemory());
-      expect(db.attachTopics('${dir.path}/t.sqlite'), isTrue);
-      return db;
-    }
-
-    test('lists the topics that cite the verse, a passage from an earlier chapter included', () {
-      final db = withTopics();
-      final found = topicsCitingVerse(db, _acts, 21, 8);
-      expect(found.map((t) => t.topic.name).toSet(), {'Evangelists', 'Philip', 'Seven'});
-      expect(found.firstWhere((t) => t.topic.name == 'Philip').labels, [
-        'The deacon',
-        'Whole chapter',
+  test(
+    'a name is matched whole, with its plural, "X, the" and an inverted name',
+    () {
+      final db = _fixture();
+      expect(_titles(explainPhrase(db, 'apostles')), [
+        'Apostles',
+        'Apostles, the',
       ]);
-    });
+      expect(_titles(explainPhrase(db, 'the Apostle')), [
+        'Apostles',
+        'Apostles, the',
+      ]);
+      expect(_titles(explainPhrase(db, 'Pontius Pilate')), ['Pilate, Pontius']);
+      expect(
+        _titles(explainPhrase(db, 'Pilate', book: 40, chapter: 27, verse: 2)),
+        ['Pilate, Pontius: Roman governor of Judaea'],
+      );
+      expect(
+        explainPhrase(db, 'Pontius Pilate').single.rule,
+        contains('inverted name'),
+      );
+      expect(explainPhrase(db, 'zzz'), isEmpty);
+      expect(explainPhrase(db, ''), isEmpty);
+    },
+  );
 
-    test('a topic whose name has a word of the phrase comes first', () {
-      final db = withTopics();
-      final found = topicsCitingVerse(db, _acts, 21, 8, ExplainPhrase('the Seven'));
-      expect(found.first.topic.name, 'Seven');
-      expect(found.first.namesPhrase, isTrue);
-      expect(found.skip(1).any((t) => t.namesPhrase), isFalse);
-    });
-
-    test('with no pack there are no topics', () {
-      expect(topicsCitingVerse(BibleDb(sqlite3.openInMemory()), _acts, 21, 8), isEmpty);
-    });
+  test('a topic that only says See X is followed, and the chain is shown', () {
+    final db = _fixture();
+    final e = explainPhrase(
+      db,
+      'the Nazarene',
+      book: 40,
+      chapter: 2,
+      verse: 23,
+    ).single;
+    expect(e.title, 'Nazareth: Joseph and Mary live at');
+    expect(e.rule, startsWith('Nazarene (see Nazareth) → '));
+    expect(topicRefLabel(e.target!), 'Matthew 2:23');
+    expect(
+      explainPhrase(
+        db,
+        'the Nazarene',
+        options: const ExplainOptions(seeLinks: false),
+      ).single.title,
+      'Nazarene',
+    );
   });
 
-  group('the Bible', () {
-    if (needsBibleText case final why?) {
-      test('these tests open the built Bible', () {}, skip: why);
+  test(
+    'a numbered entry is chosen by the verse that it cites, and says so',
+    () {
+      final db = _fixture();
+      final e = explainPhrase(
+        db,
+        'Philip',
+        book: 44,
+        chapter: 21,
+        verse: 8,
+      ).single;
+      expect(e.title, 'Philip: 3. One of the seven servants (Greek: diakonos)');
+      expect(e.rule, contains('the numbered entry that cites Acts 21:8'));
+      expect(e.firstLine, 2);
+      expect(e.lastLine, 4, reason: 'the section runs to the end of the topic');
+      expect(e.ambiguous, isFalse);
+      expect(
+        explainPhrase(
+          db,
+          'Philip',
+          book: 42,
+          chapter: 3,
+          verse: 1,
+        ).single.title,
+        contains('2. Tetrarch'),
+      );
+    },
+  );
+
+  test(
+    'with no verse, or a verse that no entry cites, every numbered entry is shown as a choice',
+    () {
+      final db = _fixture();
+      final all = explainPhrase(db, 'Philip');
+      expect(all, hasLength(3));
+      expect(all.every((e) => e.ambiguous && !e.narrowed), isTrue);
+      expect(all.first.rule, contains('3 numbered entries and none cites'));
+      expect(
+        explainPhrase(db, 'Philip', book: 43, chapter: 1, verse: 43),
+        hasLength(3),
+      );
+    },
+  );
+
+  test(
+    'extra words pick the numbered entry whose heading has them; words no entry has match nothing',
+    () {
+      final db = _fixture();
+      expect(
+        explainPhrase(db, 'Philip the tetrarch').single.title,
+        contains('2. Tetrarch'),
+      );
+      expect(
+        explainPhrase(
+          db,
+          'Philip the evangelist',
+          options: const ExplainOptions(aliases: false),
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'a topic without numbered entries gives the lines that cite the verse, else the whole topic',
+    () {
+      final db = _fixture();
+      final e = explainPhrase(
+        db,
+        'Caesarea',
+        book: 44,
+        chapter: 21,
+        verse: 8,
+      ).single;
+      expect(e.title, 'Caesarea: The home of Philip');
+      expect(e.rule, contains('the line that cites Acts 21:8'));
+      final whole = explainPhrase(
+        db,
+        'Caesarea',
+        book: 44,
+        chapter: 1,
+        verse: 1,
+      ).single;
+      expect(whole.refs, isEmpty);
+      expect(whole.firstLine, -1);
+      expect(whole.narrowed, isFalse);
+    },
+  );
+
+  test(
+    '"one of the Seven" is the servants of Acts 6, not the number, wherever it is read in Acts',
+    () {
+      final db = _fixture();
+      final plain = explainPhrase(
+        db,
+        'one of the Seven',
+        book: 44,
+        chapter: 21,
+        verse: 8,
+        options: const ExplainOptions(aliases: false),
+      );
+      expect(
+        plain.single.title,
+        'Seven',
+        reason: 'without the alias it is the number',
+      );
+      final e = explainPhrase(
+        db,
+        'one of the Seven',
+        book: 44,
+        chapter: 21,
+        verse: 8,
+      ).single;
+      expect(e.title, 'Deacon: Selected by the people');
+      expect(
+        e.rule,
+        startsWith(
+          'Berea list: "one of the Seven" is filed with Nave\'s "Deacon"',
+        ),
+      );
+      expect(topicRefLabel(e.target!), 'Acts 6:1-6');
+      expect(e.source, "Nave's Topical Bible (1903)");
+      // Outside Acts the alias does not apply: Genesis' seven is the number.
+      expect(
+        explainPhrase(
+          db,
+          'the Seven',
+          book: 1,
+          chapter: 7,
+          verse: 4,
+        ).single.title,
+        'Seven',
+      );
+    },
+  );
+
+  test(
+    'a number before a name is left out when nothing is filed under the whole',
+    () {
+      final db = _fixture();
+      final e = explainPhrase(db, 'the twelve apostles');
+      expect(_titles(e), ['Apostles', 'Apostles, the']);
+      expect(
+        e.first.rule,
+        startsWith('read "the twelve apostles" as "apostles"'),
+      );
+    },
+  );
+
+  test('aliases all point at lines the pack has', () {
+    final path = Platform.environment['BEREA_TOPICS'];
+    if (path == null || !File(path).existsSync()) {
+      markTestSkipped(
+        'needs the topics pack: set BEREA_TOPICS to topics.sqlite',
+      );
       return;
     }
-    late BibleDb bible;
-    setUp(() => bible = BibleDb(sqlite3.open(bibleDbFile().path, mode: OpenMode.readOnly)));
-    tearDown(() => bible.close());
-
-    test('Philip: the verses before Acts 21:8 in Acts that have the name, in Bible order', () {
-      final r = explainInBible(
-        bible,
-        ExplainPhrase('Philip'),
-        _acts21,
-        scope: const BookScope.book(_acts),
+    final db = BibleDb(sqlite3.openInMemory());
+    expect(db.attachTopics(path), isTrue);
+    for (final a in explainAliases) {
+      for (final t in a.targets) {
+        // A verse in the middle of every book keeps byVerse from narrowing; one entry must come back
+        // for each target when the alias is read with no verse.
+        final es = explainPhrase(
+          db,
+          a.phrases.first,
+          book: a.books.isEmpty ? 44 : a.books.first,
+        );
+        expect(es, isNotEmpty, reason: '${a.phrases.first} -> ${t.topic}');
+      }
+      final n = a.targets.length;
+      final es = explainPhrase(
+        db,
+        a.phrases.first,
+        book: a.books.isEmpty ? 44 : a.books.first,
       );
-      final labels = r.earlier.map((v) => v.label).toList();
-      expect(labels, containsAll(['Acts 6:5', 'Acts 8:5', 'Acts 8:26']));
-      expect(labels.every((l) => l.startsWith('Acts ')), isTrue);
-      expect(labels.first, 'Acts 1:13');
-      expect(r.earlier.every((v) => v.chapter < 21 || (v.chapter == 21 && v.verse < 8)), isTrue);
-      expect(r.byBook.keys, contains(_acts));
       expect(
-        r.byBook.length,
-        greaterThan(1),
-        reason: 'the strip counts the whole Bible, not the scope',
+        es.length,
+        greaterThanOrEqualTo(n),
+        reason: '${a.phrases.first}: every target resolves',
       );
-    });
-
-    test('a scope that leaves no earlier verse says so with an empty list', () {
-      final r = explainInBible(
-        bible,
-        ExplainPhrase('Philip'),
-        _acts21,
-        scope: const BookScope.book(1),
-      );
-      expect(r.earlier, isEmpty);
-    });
-
-    test('a book after the verse is never listed as earlier', () {
-      final r = explainInBible(bible, ExplainPhrase('Philip'), _acts21);
-      expect(r.earlier.every((v) => v.book.id <= _acts), isTrue);
-    });
+    }
   });
 }

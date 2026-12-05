@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'app_state.dart';
 import 'book_scope_bar.dart';
 import 'commentary_sheet.dart';
-import 'explain_entities.dart';
 import 'theme.dart';
 import 'topic_screen.dart';
 
@@ -130,7 +129,7 @@ class _ExplainPanelState extends State<ExplainPanel> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
-    final phrase = _phrase == null ? null : ExplainPhrase(_phrase!);
+    final phrase = _phrase == null ? null : ExplainQuery(_phrase!);
     final text = _verseText;
     final choices = explainChoices(text, isName: _s.db.isName).take(_choicesShown).toList();
     final found = _found;
@@ -205,7 +204,7 @@ class _ExplainPanelState extends State<ExplainPanel> {
     );
   }
 
-  List<Widget> _results(BuildContext context, ExplainPhrase phrase, Explanation found) {
+  List<Widget> _results(BuildContext context, ExplainQuery phrase, Explanation found) {
     final scheme = Theme.of(context).colorScheme;
     final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
     final verse = widget.verse;
@@ -232,11 +231,12 @@ class _ExplainPanelState extends State<ExplainPanel> {
       for (final x in [...c.here, ...c.nearby])
         if (!x.exact) x,
     ];
-    final entities = _s.entityLookup?.call(phrase.text, verse) ?? const <EntityMatch>[];
+    final entries = found.bible.entries;
     final bible = found.bible;
     final inScope = _scope.label;
     return [
       const SizedBox(height: 4),
+      if (entries.isNotEmpty) ..._filedUnder(context, _s, quoted, entries),
       if (library.isEmpty)
         Text(
           'No commentaries are installed. They are optional: open Settings and download them '
@@ -339,26 +339,50 @@ class _ExplainPanelState extends State<ExplainPanel> {
         if (bible.topics.length > _topicsListed)
           Text('The first $_topicsListed of ${bible.topics.length} are listed.', style: muted),
       ],
-      // Entries of a reference table that name the phrase, from the lookup the app is given.
-      if (entities.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        _Heading(
-          title: 'Entries that name $quoted · ${entities.length}',
-          rule: 'Each entry shows its source and the rule that tied it to your words.',
-        ),
-        for (final e in entities)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(e.title),
-            subtitle: Text('${e.source} · ${e.rule}\nPoints to ${e.target.label}'),
-            isThreeLine: true,
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => openPassageInBible(context, _s, e.target),
-          ),
-      ],
     ];
   }
+}
+
+/// "Filed under these words": the lines of Nave and Torrey the phrase is found at, each with its
+/// source and the rule that chose it. Several that fit are offered as a choice.
+List<Widget> _filedUnder(
+  BuildContext context,
+  AppState state,
+  String quoted,
+  List<ExplainEntry> entries,
+) {
+  final several = entries.any((e) => e.ambiguous);
+  return [
+    _Heading(
+      title: 'Filed under $quoted · ${entries.length}',
+      rule: several
+          ? "More than one line of Nave and Torrey fits these words, and nothing here can tell which "
+                'is meant. Each shows the rule that chose it.'
+          : "A line of Nave's Topical Bible or Torrey's New Topical Textbook, with the rule that chose it.",
+    ),
+    for (final e in entries)
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        isThreeLine: true,
+        title: Text(e.title),
+        subtitle: Text(
+          '${e.source} · ${e.rule}'
+          '${e.target == null ? '' : '\nPoints to ${topicRefLabel(e.target!)}'} · tap to open the topic',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          final topic = topicById(state.db, e.topicId);
+          if (topic != null) {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TopicScreen(state: state, topic: topic),
+              ),
+            );
+          }
+        },
+      ),
+  ];
 }
 
 class _Heading extends StatelessWidget {
@@ -435,7 +459,7 @@ class _Fold extends StatelessWidget {
 class _Sentences extends StatefulWidget {
   final AppState state;
   final List<ExplainSentence> sentences;
-  final ExplainPhrase phrase;
+  final ExplainQuery phrase;
   const _Sentences({required this.state, required this.sentences, required this.phrase});
 
   @override
@@ -468,7 +492,7 @@ class _SentencesState extends State<_Sentences> {
 class _ByChapter extends StatelessWidget {
   final AppState state;
   final List<ExplainSentence> sentences;
-  final ExplainPhrase phrase;
+  final ExplainQuery phrase;
   const _ByChapter({required this.state, required this.sentences, required this.phrase});
 
   @override
@@ -514,7 +538,7 @@ class _ByChapter extends StatelessWidget {
 class _SentenceTile extends StatelessWidget {
   final AppState state;
   final ExplainSentence sentence;
-  final ExplainPhrase phrase;
+  final ExplainQuery phrase;
   const _SentenceTile({required this.state, required this.sentence, required this.phrase});
 
   @override
@@ -562,7 +586,7 @@ class _SentenceTile extends StatelessWidget {
 class _EarlierVerses extends StatefulWidget {
   final AppState state;
   final List<Verse> verses;
-  final ExplainPhrase phrase;
+  final ExplainQuery phrase;
   const _EarlierVerses({required this.state, required this.verses, required this.phrase});
 
   @override
