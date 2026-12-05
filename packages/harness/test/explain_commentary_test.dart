@@ -299,6 +299,24 @@ void main() {
       expect(found.skip(1).any((t) => t.namesPhrase), isFalse);
     });
 
+    test('a pack with the verse index answers from it, and the two ways agree', () {
+      final scan = topicsCitingVerse(withTopics(), _acts, 21, 8).map((t) => t.topic.id).toSet();
+      final path = '${dir.path}/t.sqlite';
+      sqlite3.open(path)
+        ..execute('CREATE TABLE topic_chapters(book INTEGER, chapter INTEGER, topics BLOB)')
+        ..execute('CREATE TABLE topic_related(topic_id INTEGER, related BLOB)')
+        ..execute('INSERT INTO topic_chapters VALUES (44, 21, ?)', [
+          encodeIds([1, 2, 3, 4, 5]),
+        ])
+        ..dispose();
+      final db = BibleDb(sqlite3.openInMemory());
+      expect(db.attachTopics(path), isTrue);
+      expect(db.hasTopicWeb, isTrue);
+      final indexed = topicsCitingVerse(db, _acts, 21, 8, ExplainQuery('Philip'));
+      expect(indexed.map((t) => t.topic.id).toSet(), scan);
+      expect(indexed.first.topic.name, 'Philip');
+    });
+
     test('with no pack there are no topics', () {
       expect(topicsCitingVerse(BibleDb(sqlite3.openInMemory()), _acts, 21, 8), isEmpty);
     });

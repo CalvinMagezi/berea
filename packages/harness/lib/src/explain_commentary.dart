@@ -9,6 +9,7 @@ import 'commentary.dart';
 import 'explain.dart';
 import 'ref_parser.dart';
 import 'search_text.dart';
+import 'topic_web.dart';
 import 'topics.dart';
 
 /// "Explain" for a phrase of a verse: the sentences the installed commentaries print that hold the
@@ -346,6 +347,35 @@ List<VerseTopic> topicsCitingVerse(
 ]) {
   if (!bible.hasTopics) return const [];
   final words = phrase?.content.toSet() ?? const <String>{};
+  // A pack that carries the verse index answers from it; an older pack is read line by line.
+  final cited = bible.hasTopicWeb
+      ? [for (final c in bible.topicsCiting(book, chapter, verse)) (c.topic, c.labels)]
+      : _scanTopicsCiting(bible, book, chapter, verse);
+  final out = [
+    for (final (topic, labels) in cited)
+      VerseTopic(
+        topic,
+        labels,
+        namesPhrase: searchTokens(
+          topic.name,
+        ).any((t) => words.any((w) => t == w || (w.length > 3 && t.startsWith(w)))),
+      ),
+  ];
+  out.sort((a, b) {
+    if (a.namesPhrase != b.namesPhrase) return a.namesPhrase ? -1 : 1;
+    final byName = a.topic.name.toLowerCase().compareTo(b.topic.name.toLowerCase());
+    return byName != 0 ? byName : a.topic.work.compareTo(b.topic.work);
+  });
+  return out;
+}
+
+/// The topics that cite the verse, read from the lines of every topic that cites the book.
+List<(TopicMatch, List<String>)> _scanTopicsCiting(
+  BibleDb bible,
+  int book,
+  int chapter,
+  int verse,
+) {
   try {
     final byTopic = <int, ({TopicMatch topic, List<String> labels})>{};
     for (final r in bible.db.select(
@@ -357,7 +387,7 @@ List<VerseTopic> topicsCitingVerse(
     )) {
       final cites = decodeTopicRefs(
         r['refs'] as String,
-      ).any((p) => p.book == book && _covers2(p, chapter, verse));
+      ).any((p) => p.book == book && topicRefCovers(p, chapter, verse));
       if (!cites) continue;
       final id = r['id'] as int;
       final entry = byTopic.putIfAbsent(
@@ -370,37 +400,10 @@ List<VerseTopic> topicsCitingVerse(
       final label = r['label'] as String;
       if (label.isNotEmpty && !entry.labels.contains(label)) entry.labels.add(label);
     }
-    final out = [
-      for (final e in byTopic.values)
-        VerseTopic(
-          e.topic,
-          e.labels,
-          namesPhrase: searchTokens(
-            e.topic.name,
-          ).any((t) => words.any((w) => t == w || (w.length > 3 && t.startsWith(w)))),
-        ),
-    ];
-    out.sort((a, b) {
-      if (a.namesPhrase != b.namesPhrase) return a.namesPhrase ? -1 : 1;
-      final byName = a.topic.name.toLowerCase().compareTo(b.topic.name.toLowerCase());
-      return byName != 0 ? byName : a.topic.work.compareTo(b.topic.work);
-    });
-    return out;
+    return [for (final e in byTopic.values) (e.topic, e.labels)];
   } on SqliteException {
     return const [];
   }
-}
-
-/// Whether passage [r] covers [chapter]:[verse]; a whole chapter covers all of its verses.
-bool _covers2(TopicRef r, int chapter, int verse) {
-  final startVerse = r.verse == 0 ? 1 : r.verse;
-  final endChapter = r.chapterEnd < r.chapter ? r.chapter : r.chapterEnd;
-  const endOfChapter = 1 << 20;
-  final endVerse = r.verseEnd == 0 ? endOfChapter : r.verseEnd;
-  if (chapter < r.chapter || chapter > endChapter) return false;
-  if (chapter == r.chapter && verse < startVerse) return false;
-  if (chapter == endChapter && verse > endVerse) return false;
-  return true;
 }
 
 /// The verses before [verse] with the exact words of [phrase], within [scope], and where in the
