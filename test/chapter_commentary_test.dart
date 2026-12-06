@@ -260,9 +260,7 @@ void main() {
     expect(find.text('Psalms 119:1'), findsNothing);
   });
 
-  testWidgets('with no commentary installed the page says so', (
-    tester,
-  ) async {
+  testWidgets('with no commentary installed the page says so', (tester) async {
     final state = (await tester.runAsync(open))!;
     await pumpChapter(tester, state, bookById(_acts), 23);
     expect(find.textContaining('No commentaries are installed'), findsOneWidget);
@@ -287,8 +285,14 @@ void main() {
       await tester.runAsync(() => install(state));
       await pumpReader(tester, state);
       expect(find.text('Commentary on Acts 23'), findsOneWidget);
+      // The list builds lazily and estimates its length, so one long drag can stop short on the
+      // full Bible's taller verses; keep going until the end is reached.
       await tester.drag(find.byType(ListView), const Offset(0, -100000));
       await tester.pumpAndSettle();
+      for (var i = 0; i < 10 && find.text('Commentary on Acts 23').evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(ListView), const Offset(0, -100000));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Commentary on Acts 23'), findsOneWidget);
       await tester.tap(find.text('Commentary on Acts 23'));
       await tester.pumpAndSettle();
