@@ -17,48 +17,102 @@ import 'topics.dart';
 /// the verse. Every item is found by an exact rule and says which; nothing here is written by
 /// Berea, and nothing is scored by a guess.
 
+/// The mark between stretches of words that are not side by side, as Explain writes them in its
+/// field: "high priest … Paul".
+const explainGap = '…';
+
 /// The words a reader asked about, read the way Search reads them: whole words in any case.
+///
+/// One stretch of words is a phrase, matched as whole, consecutive words in order. Stretches
+/// separated by [explainGap] are looked for together: a sentence or verse counts when it has every
+/// stretch, each as written, wherever each stands. Berea never reads a gap as "any of".
 class ExplainQuery {
   final String text;
 
-  /// Every word of [text], lower case.
+  /// The stretches as the reader wrote them, without the gap marks: "high priest", "Paul".
+  final List<String> phrases;
+
+  /// The words of each stretch, lower case.
+  final List<List<String>> groups;
+
+  /// Every word of every stretch, lower case.
   final List<String> tokens;
 
   /// The words that carry the phrase: [tokens] without function words ("the", "of").
   final List<String> content;
 
-  /// The phrase as whole, consecutive words; null when [text] has no word.
-  final RegExp? exact;
+  final List<RegExp> _exact;
   final RegExp? _forms;
 
-  ExplainQuery._(this.text, this.tokens, this.content, this.exact, this._forms);
+  ExplainQuery._(
+    this.text,
+    this.phrases,
+    this.groups,
+    this.tokens,
+    this.content,
+    this._exact,
+    this._forms,
+  );
 
   factory ExplainQuery(String text) {
-    final tokens = searchTokens(text);
+    var phrases = <String>[];
+    var groups = <List<String>>[];
+    final seen = <String>{};
+    for (final part in text.split(explainGap)) {
+      final words = searchTokens(part);
+      if (words.isEmpty || !seen.add(words.join(' '))) continue;
+      phrases.add(part.trim());
+      groups.add(words);
+    }
+    if (groups.length > 1) {
+      // A stretch of only function words ("the") would be in every sentence; it adds nothing.
+      final keep = [
+        for (var i = 0; i < groups.length; i++)
+          if (groups[i].any((t) => !searchStopWords.contains(t))) i,
+      ];
+      if (keep.isEmpty) keep.add(0);
+      phrases = [for (final i in keep) phrases[i]];
+      groups = [for (final i in keep) groups[i]];
+    }
+    final tokens = [for (final g in groups) ...g];
     final content = [
       for (final t in tokens)
         if (!searchStopWords.contains(t)) t,
     ];
-    return ExplainQuery._(
-      text.trim(),
-      tokens,
-      content,
-      tokens.isEmpty ? null : phrasePattern(tokens),
-      content.isEmpty ? null : _formsPattern(content),
-    );
+    return ExplainQuery._(text.trim(), phrases, groups, tokens, content, [
+      for (final g in groups) phrasePattern(g),
+    ], content.isEmpty ? null : _formsPattern(content));
+  }
+
+  /// True when the words are in more than one stretch, to be found together.
+  bool get together => groups.length > 1;
+
+  /// The stretches in quotation marks, for a heading: “Paul”, or “high priest” and “Paul”.
+  String get quoted {
+    final q = [for (final p in phrases) '\u201c$p\u201d'];
+    if (q.length < 2) return q.isEmpty ? '\u201c$text\u201d' : q.first;
+    return '${q.take(q.length - 1).join(', ')} and ${q.last}';
   }
 
   /// True for no words at all, or one function word, which every comment has.
-  bool get isTooCommon => tokens.isEmpty || searchIsTooCommon(text);
+  bool get isTooCommon =>
+      tokens.isEmpty || (tokens.length == 1 && searchStopWords.contains(tokens.first));
 
-  /// The words as the index reads them, as one exact phrase.
-  String get match => '"${tokens.join(' ')}"';
+  /// The words as the index reads them: each stretch as one exact phrase, all of them required.
+  String get match => groups.map((g) => '"${g.join(' ')}"').join(' ');
 
   /// The words of the phrase in [text] when they stand together exactly as asked, as character
-  /// ranges; empty when they do not.
-  List<(int, int)> exactMarks(String text) => [
-    for (final m in exact?.allMatches(text) ?? const <RegExpMatch>[]) (m.start, m.end),
-  ];
+  /// ranges; empty when they do not. With several stretches, every one of them must be there.
+  List<(int, int)> exactMarks(String text) {
+    final out = <(int, int)>[];
+    for (final p in _exact) {
+      final found = [for (final m in p.allMatches(text)) (m.start, m.end)];
+      if (found.isEmpty) return const [];
+      out.addAll(found);
+    }
+    out.sort((a, b) => a.$1.compareTo(b.$1));
+    return out;
+  }
 
   /// True when [text] has every content word, or a form of it, wherever each stands.
   bool hasAllForms(String text) {
@@ -140,8 +194,34 @@ const explainSentenceChars = 420;
 
 final _printedAnnotation = RegExp(r'^\((?:[a-z]|\+\+|[A-Za-z]{1,2})\)\s');
 final _abbreviations = {
-  'vs', 'ver', 'vv', 'ch', 'chap', 'cf', 'viz', 'ibid', 'etc', 'st', 'mt', 'dr', 'mr', 'mrs', //
-  'gr', 'heb', 'lat', 'eng', 'lit', 'sc', 'comp', 'sec', 'no', 'p', 'pp', 'vol', 'ed', 'tr', //
+  'vs',
+  'ver',
+  'vv',
+  'ch',
+  'chap',
+  'cf',
+  'viz',
+  'ibid',
+  'etc',
+  'st',
+  'mt',
+  'dr',
+  'mr',
+  'mrs', //
+  'gr',
+  'heb',
+  'lat',
+  'eng',
+  'lit',
+  'sc',
+  'comp',
+  'sec',
+  'no',
+  'p',
+  'pp',
+  'vol',
+  'ed',
+  'tr', //
   'ie', 'eg', 'i.e', 'e.g',
 };
 final _sentenceEnd = RegExp(
@@ -418,12 +498,16 @@ VerseExplanation explainInBible(
   if (phrase.isTooCommon) return VerseExplanation.empty;
   final first = verse.verseStart ?? 1;
   final found = bible.searchResult(
-    phrase.text,
+    phrase.together ? phrase.tokens.join(' ') : phrase.text,
     translation: translation,
     perGroup: explainEarlierLimit,
     scope: scope,
   );
-  final exact = found.groups.where((g) => g.label == 'Exact words');
+  // Several stretches are in a verse that has all the words, in any order; the verses Search lists
+  // for that are kept only when each stretch stands there as written.
+  final exact = found.groups.where(
+    (g) => g.label == 'Exact words' || (phrase.together && g.label == 'All your words'),
+  );
   bool before(Verse v) => v.book.id != verse.book.id
       ? v.book.id < verse.book.id
       : v.chapter != verse.chapter
@@ -432,15 +516,41 @@ VerseExplanation explainInBible(
   final earlier = [
     for (final g in exact)
       for (final v in g.verses)
-        if (before(v)) v,
+        if (before(v) && (!phrase.together || phrase.exactMarks(v.text).isNotEmpty)) v,
   ];
+  if (phrase.together) {
+    earlier.sort(
+      (a, b) => a.book.id != b.book.id
+          ? a.book.id.compareTo(b.book.id)
+          : a.chapter != b.chapter
+          ? a.chapter.compareTo(b.chapter)
+          : a.verse.compareTo(b.verse),
+    );
+  }
   return VerseExplanation(
     earlier,
     found.byBook,
     found.countedIn,
     topicsCitingVerse(bible, verse.book.id, verse.chapter, first, phrase),
-    explainPhrase(bible, phrase.text, book: verse.book.id, chapter: verse.chapter, verse: first),
+    _filedUnder(bible, phrase, verse, first),
   );
+}
+
+/// The lines of Nave and Torrey filed under each stretch of [phrase], read at the verse; a line two
+/// stretches both reach is listed once.
+List<ExplainEntry> _filedUnder(BibleDb bible, ExplainQuery phrase, Ref verse, int first) {
+  final seen = <(int, int)>{};
+  return [
+    for (final p in phrase.together ? phrase.phrases : [phrase.text])
+      for (final e in explainPhrase(
+        bible,
+        p,
+        book: verse.book.id,
+        chapter: verse.chapter,
+        verse: first,
+      ))
+        if (seen.add((e.topicId, e.firstLine))) e,
+  ];
 }
 
 /// The topic [id] of the attached pack, for opening it; null when it is not there.
@@ -499,6 +609,85 @@ List<String> explainChoices(String text, {bool Function(String word)? isName}) {
     if (!others.contains(lower)) others.add(lower);
   }
   return [...names, ...others];
+}
+
+/// One word of a verse, where it stands in the verse's text.
+class VerseWord {
+  final String text;
+  final int start;
+  final int end;
+  const VerseWord(this.text, this.start, this.end);
+
+  /// The word as Explain compares it: lower case, a curly apostrophe made straight.
+  String get key => text.toLowerCase().replaceAll('\u2019', "'");
+}
+
+final _verseWord = RegExp(r"[\p{L}\p{M}][\p{L}\p{M}'\u2019]*", unicode: true);
+
+/// The words of [text] in order, each with its place in it.
+List<VerseWord> verseWords(String text) => [
+  for (final m in _verseWord.allMatches(text)) VerseWord(m[0]!, m.start, m.end),
+];
+
+/// The words at the positions [picked] of [words], as the stretches Explain looks for: words side
+/// by side in the verse make one phrase, and a full stop, question mark or exclamation mark
+/// between two ends it. A stretch said twice is kept once. The result is in the verse's order,
+/// whatever order the words were picked in.
+List<String> pickedPhrases(String text, List<VerseWord> words, Set<int> picked) {
+  final out = <String>[];
+  final seen = <String>{};
+  var run = <VerseWord>[];
+  void close() {
+    if (run.isEmpty) return;
+    final phrase = run.map((w) => w.text).join(' ');
+    if (seen.add(run.map((w) => w.key).join(' '))) out.add(phrase);
+    run = [];
+  }
+
+  for (var i = 0; i < words.length; i++) {
+    if (!picked.contains(i)) {
+      close();
+      continue;
+    }
+    if (run.isNotEmpty && RegExp(r'[.!?]').hasMatch(text.substring(run.last.end, words[i].start))) {
+      close();
+    }
+    run.add(words[i]);
+  }
+  close();
+  return out;
+}
+
+/// The positions in [words] of the stretches of [phrase], every place each one stands; null when
+/// some stretch is not in the verse as written, so the field holds words that are not picks.
+Set<int>? picksOf(List<VerseWord> words, String phrase) {
+  final picks = <int>{};
+  final parts = [
+    for (final part in phrase.split(explainGap))
+      if (searchTokens(part).isNotEmpty) searchTokens(part),
+  ];
+  if (parts.isEmpty) return null;
+  // A word with an apostrophe is two tokens ("priest's"), so each token knows its word.
+  final tokens = <(String, int)>[
+    for (var i = 0; i < words.length; i++)
+      for (final t in searchTokens(words[i].text)) (t, i),
+  ];
+  for (final part in parts) {
+    var found = false;
+    for (var i = 0; i + part.length <= tokens.length; i++) {
+      var same = true;
+      for (var j = 0; j < part.length && same; j++) {
+        same = tokens[i + j].$1 == part[j];
+      }
+      if (!same) continue;
+      found = true;
+      for (var j = 0; j < part.length; j++) {
+        picks.add(tokens[i + j].$2);
+      }
+    }
+    if (!found) return null;
+  }
+  return picks;
 }
 
 /// Everything Explain finds for a phrase on a verse.
