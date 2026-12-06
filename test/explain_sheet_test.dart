@@ -92,6 +92,142 @@ void main() {
     await settle(tester);
   }
 
+  /// The verse's own text, the Text.rich that holds each word as a tap.
+  Finder verseText() =>
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith('Leaving'));
+
+  /// A tap on [word] of the verse, as the person's finger would land on it.
+  Future<void> tapWord(WidgetTester tester, String word, {int nth = 0}) async {
+    TapGestureRecognizer? found;
+    var seen = 0;
+    tester.widget<RichText>(verseText()).text.visitChildren((s) {
+      if (s is TextSpan && s.text == word && s.recognizer is TapGestureRecognizer) {
+        if (seen++ == nth) found = s.recognizer! as TapGestureRecognizer;
+      }
+      return true;
+    });
+    expect(found, isNotNull, reason: word);
+    found!.onTap!();
+    await tester.pump();
+  }
+
+  String fieldText(WidgetTester tester) =>
+      tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+  /// The words the verse shows marked.
+  List<String> markedWords(WidgetTester tester) {
+    final out = <String>[];
+    tester.widget<RichText>(verseText()).text.visitChildren((s) {
+      if (s is TextSpan && s.recognizer != null && s.style?.backgroundColor != null) {
+        out.add(s.text!);
+      }
+      return true;
+    });
+    return out;
+  }
+
+  testWidgets(
+    'tapping several words builds the phrase in verse order, and a tap again takes one off',
+    (tester) async {
+      final state = (await tester.runAsync(open))!;
+      await show(tester, state);
+      await tapWord(tester, 'Philip');
+      await tapWord(tester, 'evangelist');
+      expect(fieldText(tester), 'Philip … evangelist', reason: 'apart, with the gap marked');
+      // The third "the" is the one before "evangelist", so the three stand side by side.
+      await tapWord(tester, 'the', nth: 2);
+      expect(markedWords(tester), ['Philip', 'the', 'evangelist']);
+      expect(fieldText(tester), 'Philip the evangelist');
+      await tapWord(tester, 'Philip');
+      expect(fieldText(tester), 'the evangelist');
+      expect(markedWords(tester), ['the', 'evangelist']);
+      await tapWord(tester, 'the', nth: 2);
+      await tapWord(tester, 'evangelist');
+      expect(fieldText(tester), '');
+      expect(markedWords(tester), isEmpty);
+    },
+  );
+
+  testWidgets('words apart are looked for together, and the sheet says so', (tester) async {
+    final state = (await tester.runAsync(open))!;
+    await tester.runAsync(() => install(state));
+    await show(tester, state);
+    await tapWord(tester, 'Philip');
+    await tapWord(tester, 'Seven');
+    await settle(tester);
+    expect(
+      find.textContaining('are not side by side, so Berea looks for sentences and verses'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Sentences with \u201cPhilip\u201d and'), findsWidgets);
+    expect(find.text('Elsewhere in Acts'), findsOneWidget);
+    expect(find.textContaining('Acts 6 · 1 sentence'), findsOneWidget);
+  });
+
+  testWidgets('one look for several taps, once they pause', (tester) async {
+    final state = (await tester.runAsync(open))!;
+    await show(tester, state);
+    await tapWord(tester, 'Philip');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(LinearProgressIndicator), findsNothing, reason: 'still waiting for taps');
+    await tapWord(tester, 'Caesarea');
+    await settle(tester);
+    expect(find.text('Earlier in Acts'), findsOneWidget);
+    expect(fieldText(tester), 'Caesarea … Philip');
+  });
+
+  testWidgets('a name under the verse is a tap on the same words, and toggles', (tester) async {
+    final state = (await tester.runAsync(open))!;
+    await show(tester, state);
+    await tester.tap(find.widgetWithText(FilterChip, 'Philip'));
+    await tester.pump();
+    expect(markedWords(tester), ['Philip']);
+    await tester.tap(find.widgetWithText(FilterChip, 'the Seven'));
+    await tester.pump();
+    expect(markedWords(tester), ['Philip', 'the', 'Seven']);
+    expect(fieldText(tester), 'Philip … the Seven');
+    expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Philip')).selected, isTrue);
+    await tester.tap(find.widgetWithText(FilterChip, 'Philip'));
+    await tester.pump();
+    expect(fieldText(tester), 'the Seven');
+    expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Philip')).selected, isFalse);
+    await settle(tester);
+  });
+
+  testWidgets('typing words that stand in the verse marks them, and clearing empties both', (
+    tester,
+  ) async {
+    final state = (await tester.runAsync(open))!;
+    await show(tester, state);
+    await tester.enterText(find.byType(TextField), 'the evangelist');
+    await tester.pump();
+    expect(markedWords(tester), ['the', 'evangelist']);
+    await tester.enterText(find.byType(TextField), 'zebra');
+    await tester.pump();
+    expect(markedWords(tester), isEmpty);
+    await tester.enterText(find.byType(TextField), 'Philip');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Clear the words'));
+    await tester.pump();
+    expect(fieldText(tester), '');
+    expect(markedWords(tester), isEmpty);
+    expect(find.textContaining('writes no answer of its own'), findsOneWidget);
+  });
+
+  testWidgets('results begin with where they are, and a button goes back to the words', (
+    tester,
+  ) async {
+    final state = (await tester.runAsync(open))!;
+    await tester.runAsync(() => install(state));
+    await show(tester, state, phrase: 'the Seven');
+    expect(find.textContaining('\u201cthe Seven\u201d: '), findsOneWidget);
+    expect(find.textContaining('sentence on and beside this verse'), findsOneWidget);
+    await tester.ensureVisible(find.text('Change the words'));
+    await tester.tap(find.text('Change the words'));
+    await tester.pumpAndSettle();
+    expect(find.text('Acts 21:8'), findsOneWidget);
+  });
+
   testWidgets('before a phrase is picked, the verse offers its names and titles as choices', (
     tester,
   ) async {
@@ -99,7 +235,7 @@ void main() {
     await show(tester, state);
     expect(find.text('Acts 21:8'), findsOneWidget);
     for (final c in ['Caesarea', 'Philip', 'the Seven']) {
-      expect(find.widgetWithText(ChoiceChip, c), findsOneWidget, reason: c);
+      expect(find.widgetWithText(FilterChip, c), findsOneWidget, reason: c);
     }
     expect(find.textContaining('writes no answer of its own'), findsOneWidget);
   });
@@ -110,7 +246,7 @@ void main() {
     final state = (await tester.runAsync(open))!;
     await tester.runAsync(() => install(state));
     await show(tester, state);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'the Seven'));
+    await tester.tap(find.widgetWithText(FilterChip, 'the Seven'));
     await settle(tester);
     expect(find.text('In the commentaries on Acts 21:8'), findsOneWidget);
     expect(
@@ -247,7 +383,8 @@ void main() {
 
 /// Lets what a tap started finish: the search runs on another isolate, which real time advances.
 Future<void> settle(WidgetTester tester) async {
-  await tester.pump(const Duration(milliseconds: 100));
+  // Taps wait a moment for more taps before they look.
+  await tester.pump(const Duration(seconds: 1));
   await tester.runAsync(() => Future<void>.delayed(_wait));
   await tester.pumpAndSettle();
 }

@@ -62,6 +62,25 @@ void main() {
       expect(p.exactMarks('seven the'), isEmpty);
     });
 
+    test('stretches apart are all required, each as written, wherever each stands', () {
+      final p = ExplainQuery('high priest $explainGap Paul');
+      expect(p.together, isTrue);
+      expect(p.phrases, ['high priest', 'Paul']);
+      expect(p.match, '"high priest" "paul"');
+      expect(p.quoted, '\u201chigh priest\u201d and \u201cPaul\u201d');
+      expect(p.exactMarks('Paul stood before the High Priest.'), [
+        (0, 4),
+        (22, 33),
+      ], reason: 'order across stretches does not matter');
+      expect(p.exactMarks('The high priest spoke.'), isEmpty, reason: 'Paul is not there');
+      expect(p.exactMarks('Paul and the priest, high above.'), isEmpty);
+      expect(ExplainQuery('Paul $explainGap Paul').together, isFalse);
+      expect(ExplainQuery('the $explainGap Paul').together, isFalse);
+      expect(ExplainQuery('the $explainGap Paul').phrases, ['Paul']);
+      expect(ExplainQuery('the $explainGap of').isTooCommon, isTrue);
+      expect(ExplainQuery('Paul').quoted, '\u201cPaul\u201d');
+    });
+
     test('has every content word in another order, or as another form', () {
       final p = ExplainQuery('the Seven');
       expect(p.hasAllForms('They tarried there seven days.'), isTrue);
@@ -93,6 +112,46 @@ void main() {
     test('a run of capitalised words stays together', () {
       expect(explainChoices('and the Holy Spirit came').first, 'the Holy Spirit');
     });
+  });
+
+  group('picks', () {
+    const verse =
+        'At this, the high priest Ananias ordered those standing near Paul to strike him. '
+        "Paul's friends came.";
+    final words = verseWords(verse);
+    int at(String w) => words.indexWhere((x) => x.text == w);
+
+    test('words side by side are one phrase, and the rest stay apart, in the verse order', () {
+      final picked = {at('Paul'), at('priest'), at('high'), at('Ananias')};
+      expect(pickedPhrases(verse, words, picked), ['high priest Ananias', 'Paul']);
+      expect(pickedPhrases(verse, words, {at('Paul')}), ['Paul']);
+      expect(pickedPhrases(verse, words, {}), isEmpty);
+    });
+
+    test('a full stop ends a stretch, and a stretch said twice is kept once', () {
+      expect(pickedPhrases(verse, words, {at('strike'), at('him'), at("Paul's")}), [
+        'strike him',
+        "Paul's",
+      ]);
+      final twice = verseWords('Paul went. Paul stayed.');
+      expect(pickedPhrases('Paul went. Paul stayed.', twice, {0, 2}), ['Paul']);
+    });
+
+    test(
+      'a typed phrase is picks where the verse has it as written, and none when it does not',
+      () {
+        expect(picksOf(words, 'high priest $explainGap Paul'), {
+          at('high'),
+          at('priest'),
+          at('Paul'),
+          at("Paul's"),
+        }, reason: "Paul's is Paul and 's to Search, so it is picked too");
+        expect(picksOf(words, 'PAUL'), {at('Paul'), at("Paul's")});
+        expect(picksOf(words, 'priest high'), isNull);
+        expect(picksOf(words, 'zebra'), isNull);
+        expect(picksOf(words, ''), isNull);
+      },
+    );
   });
 
   group('commentary', () {
@@ -166,6 +225,28 @@ void main() {
         expect(s.exact, isTrue);
         expect(s.text.substring(s.marks.single.$1, s.marks.single.$2).toLowerCase(), 'the seven');
       }
+    });
+
+    test('two stretches apart are found together in one sentence, here and elsewhere', () {
+      final lib = library();
+      addTearDown(lib.closeAll);
+      final r = explainInCommentary(
+        lib,
+        ExplainQuery('Philip $explainGap seven'),
+        _acts21,
+        scope: const BookScope.book(_acts),
+      );
+      expect(
+        [for (final s in r.here) '${s.module}: ${s.text}'],
+        ['Clarke: Philip the evangelist - One of the seven deacons, Act 6:5.'],
+      );
+      expect(r.here.single.exact, isTrue);
+      expect(r.here.single.marks.length, 2);
+      expect(
+        [for (final s in r.elsewhere) '${s.module} ${s.comment.label}'],
+        ['Clarke Acts 8:5'],
+        reason: 'the sentence is Clarke on Acts 8:5, which has both words',
+      );
     });
 
     test(
@@ -349,6 +430,27 @@ void main() {
         greaterThan(1),
         reason: 'the strip counts the whole Bible, not the scope',
       );
+    });
+
+    test('Philip and Samaria apart: earlier verses that have both, each as written', () {
+      final r = explainInBible(
+        bible,
+        ExplainQuery('Philip $explainGap Samaria'),
+        _acts21,
+        scope: const BookScope.book(_acts),
+      );
+      final labels = r.earlier.map((v) => v.label).toList();
+      expect(labels, contains('Acts 8:5'));
+      expect(
+        r.earlier.every((v) => RegExp('philip', caseSensitive: false).hasMatch(v.text)),
+        isTrue,
+      );
+      expect(
+        r.earlier.every((v) => RegExp('samaria', caseSensitive: false).hasMatch(v.text)),
+        isTrue,
+      );
+      final order = [for (final v in r.earlier) v.chapter * 1000 + v.verse];
+      expect(order, [...order]..sort(), reason: 'in Bible order');
     });
 
     test('a scope that leaves no earlier verse says so with an empty list', () {

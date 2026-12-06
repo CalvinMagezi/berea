@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:berea_harness/berea_harness.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,8 +17,13 @@ const _listed = 6;
 const _choicesShown = 18;
 const _topicsListed = 40;
 
-/// The verse with a way to ask about any of its words: pick a name or a title, or type words, and
-/// see what the installed commentaries, the Bible and the topic books print about them. Every
+/// How long the sheet waits after the last tapped word before it looks, so that picking several
+/// words looks once.
+const _pause = Duration(milliseconds: 450);
+
+/// The verse with a way to ask about any of its words: tap words in the verse, or pick a name or a
+/// title, or type words, and see what the installed commentaries, the Bible and the topic books
+/// print about them. Words side by side are one phrase; words apart are looked for together. Every
 /// line says the rule that found it and the work it is from. Berea writes no answer of its own.
 ///
 /// [phrase] opens the sheet already asking about those words.
@@ -45,6 +52,17 @@ class ExplainPanel extends StatefulWidget {
 
 class _ExplainPanelState extends State<ExplainPanel> {
   final _typed = TextEditingController();
+  final _scroll = ScrollController();
+  Timer? _waitingForTaps;
+
+  /// The verse as the sheet reads it, and the positions of its words that are picked.
+  late final String _text = _s.db
+      .passage(widget.verse, translation: _s.settings.translation)
+      .map((v) => v.text)
+      .join(' ')
+      .trim();
+  late final List<VerseWord> _words = verseWords(_text);
+  var _picks = <int>{};
   late BookScope _scope = BookScope.book(widget.verse.book.id);
   String? _phrase;
   Explanation? _found;
@@ -60,17 +78,21 @@ class _ExplainPanelState extends State<ExplainPanel> {
     final first = widget.phrase;
     if (first != null && first.trim().isNotEmpty) {
       _typed.text = first.trim();
+      _picks = picksOf(_words, first) ?? {};
       _ask(first);
     }
   }
 
   @override
   void dispose() {
+    _waitingForTaps?.cancel();
     _typed.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   Future<void> _ask(String text) async {
+    _waitingForTaps?.cancel();
     final phrase = text.trim();
     final request = ++_request;
     if (phrase.isEmpty) {
@@ -108,9 +130,51 @@ class _ExplainPanelState extends State<ExplainPanel> {
     }
   }
 
-  void _pick(String phrase) {
-    _typed.text = phrase;
-    _ask(phrase);
+  /// The words of the verse are the picks; the field shows them in the verse's order, with a gap
+  /// mark between words that are not side by side, and a look starts once the taps pause.
+  void _picked() {
+    final text = pickedPhrases(_text, _words, _picks).join(' $explainGap ');
+    _typed.text = text;
+    _waitingForTaps?.cancel();
+    if (text.isEmpty) {
+      _ask('');
+      setState(() {});
+      return;
+    }
+    setState(() {});
+    _waitingForTaps = Timer(_pause, () => _ask(text));
+  }
+
+  void _tapWord(int i) {
+    _picks = {..._picks};
+    if (!_picks.remove(i)) _picks.add(i);
+    _picked();
+  }
+
+  /// A name or word under the verse is a tap on every place the verse says it.
+  void _tapChoice(String choice) {
+    final places = picksOf(_words, choice);
+    if (places == null) {
+      _typed.text = choice;
+      _typedWords(choice);
+      _ask(choice);
+      return;
+    }
+    _picks = places.every(_picks.contains) ? _picks.difference(places) : {..._picks, ...places};
+    _picked();
+  }
+
+  /// The field was typed in: its words are picks where the verse has them as written.
+  void _typedWords(String text) {
+    _waitingForTaps?.cancel();
+    setState(() => _picks = picksOf(_words, text) ?? {});
+  }
+
+  void _clear() {
+    _waitingForTaps?.cancel();
+    _typed.clear();
+    _picks = {};
+    _ask('');
   }
 
   void _setScope(BookScope scope) {
@@ -119,21 +183,16 @@ class _ExplainPanelState extends State<ExplainPanel> {
     if (_phrase != null) _ask(_phrase!);
   }
 
-  String get _verseText => _s.db
-      .passage(widget.verse, translation: _s.settings.translation)
-      .map((v) => v.text)
-      .join(' ')
-      .trim();
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
     final phrase = _phrase == null ? null : ExplainQuery(_phrase!);
-    final text = _verseText;
+    final text = _text;
     final choices = explainChoices(text, isName: _s.db.isName).take(_choicesShown).toList();
     final found = _found;
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       children: [
         Text(
@@ -146,24 +205,30 @@ class _ExplainPanelState extends State<ExplainPanel> {
         ),
         const SizedBox(height: 12),
         if (text.isNotEmpty)
-          _Marked(
+          _PickableVerse(
             text: text,
+            words: _words,
+            picks: _picks,
             marks: phrase?.exactMarks(text) ?? const [],
             style: scriptureStyle(context),
+            onTap: _tapWord,
           ),
         const SizedBox(height: 12),
-        Text('Pick words from the verse, or type your own', style: muted),
+        Text(
+          'Tap words in the verse, or the names and words below. Tap again to take one off.',
+          style: muted,
+        ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
           runSpacing: 0,
           children: [
             for (final c in choices)
-              ChoiceChip(
+              FilterChip(
                 label: Text(c),
-                selected: _phrase?.toLowerCase() == c.toLowerCase(),
+                selected: _choiceOn(c),
                 showCheckmark: false,
-                onSelected: (_) => _pick(c),
+                onSelected: (_) => _tapChoice(c),
               ),
           ],
         ),
@@ -174,14 +239,35 @@ class _ExplainPanelState extends State<ExplainPanel> {
           decoration: InputDecoration(
             labelText: 'Words to look for',
             border: const OutlineInputBorder(),
-            suffixIcon: IconButton(
-              tooltip: 'Look for these words',
-              icon: const Icon(Icons.search),
-              onPressed: () => _ask(_typed.text),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_typed.text.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Clear the words',
+                    icon: const Icon(Icons.close),
+                    onPressed: _clear,
+                  ),
+                IconButton(
+                  tooltip: 'Look for these words',
+                  icon: const Icon(Icons.search),
+                  onPressed: () => _ask(_typed.text),
+                ),
+              ],
             ),
           ),
+          onChanged: _typedWords,
           onSubmitted: _ask,
         ),
+        if (phrase != null && phrase.together)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '${phrase.quoted} are not side by side, so Berea looks for sentences and verses that '
+              'have all of them, each as written.',
+              style: muted,
+            ),
+          ),
         const SizedBox(height: 8),
         if (phrase == null)
           Text(
@@ -204,11 +290,17 @@ class _ExplainPanelState extends State<ExplainPanel> {
     );
   }
 
+  /// True when the verse's places for [choice] are all picked.
+  bool _choiceOn(String choice) {
+    final places = picksOf(_words, choice);
+    return places != null && places.every(_picks.contains);
+  }
+
   List<Widget> _results(BuildContext context, ExplainQuery phrase, Explanation found) {
     final scheme = Theme.of(context).colorScheme;
     final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
     final verse = widget.verse;
-    final quoted = '“${phrase.text}”';
+    final quoted = phrase.quoted;
     final c = found.commentary;
     final first = verse.verseStart ?? 1;
     final last = verse.verseEnd ?? first;
@@ -234,8 +326,18 @@ class _ExplainPanelState extends State<ExplainPanel> {
     final entries = found.bible.entries;
     final bible = found.bible;
     final inScope = _scope.label;
+    final counted = [
+      if (hereExact.length + nearExact.length > 0)
+        '${countOf(hereExact.length + nearExact.length, 'sentence')} on and beside this verse',
+      if (c.elsewhere.isNotEmpty)
+        '${countOf(c.elsewhere.length, 'sentence')} elsewhere in $inScope',
+      if (bible.earlier.isNotEmpty) countOf(bible.earlier.length, 'earlier verse'),
+      if (bible.topics.isNotEmpty) countOf(bible.topics.length, 'topic'),
+      if (entries.isNotEmpty) countOf(entries.length, 'filed line'),
+    ];
     return [
       const SizedBox(height: 4),
+      if (counted.isNotEmpty) Text('For $quoted: ${counted.join(' · ')}.', style: muted),
       if (entries.isNotEmpty) ..._filedUnder(context, _s, quoted, entries),
       if (library.isEmpty)
         Text(
@@ -274,7 +376,7 @@ class _ExplainPanelState extends State<ExplainPanel> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               'The bars count verses of the ${bible.translation ?? _s.settings.translation} '
-              'that have $quoted.',
+              '${phrase.together ? 'that have all the words of' : 'that have'} $quoted.',
               style: muted.copyWith(fontSize: 12),
             ),
           ),
@@ -339,6 +441,20 @@ class _ExplainPanelState extends State<ExplainPanel> {
         if (bible.topics.length > _topicsListed)
           Text('The first $_topicsListed of ${bible.topics.length} are listed.', style: muted),
       ],
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+          icon: const Icon(Icons.arrow_upward),
+          label: const Text('Change the words'),
+          onPressed: () => _scroll.animateTo(
+            0,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          ),
+        ),
+      ),
     ];
   }
 }
@@ -634,6 +750,86 @@ class _EarlierVersesState extends State<_EarlierVerses> {
           ),
       ],
     );
+  }
+}
+
+/// The verse with each word a tap: a picked word is marked, and so are the words of a typed phrase
+/// that stand in the verse as written. Two picked words side by side read as one stretch.
+class _PickableVerse extends StatefulWidget {
+  final String text;
+  final List<VerseWord> words;
+  final Set<int> picks;
+  final List<(int, int)> marks;
+  final TextStyle style;
+  final void Function(int) onTap;
+  const _PickableVerse({
+    required this.text,
+    required this.words,
+    required this.picks,
+    required this.marks,
+    required this.style,
+    required this.onTap,
+  });
+
+  @override
+  State<_PickableVerse> createState() => _PickableVerseState();
+}
+
+class _PickableVerseState extends State<_PickableVerse> {
+  final _recognizers = <TapGestureRecognizer>[];
+
+  @override
+  void dispose() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    _recognizers.clear();
+    final scheme = Theme.of(context).colorScheme;
+    final text = widget.text;
+    final words = widget.words;
+    final byPick = widget.picks.isNotEmpty;
+    bool marked(int i) => byPick
+        ? widget.picks.contains(i)
+        : widget.marks.any((m) => m.$1 <= words[i].start && m.$2 >= words[i].end);
+    bool joined(int i) =>
+        marked(i) &&
+        marked(i + 1) &&
+        (byPick || widget.marks.any((m) => m.$1 <= words[i].start && m.$2 >= words[i + 1].end));
+    TextStyle on(bool yes) => TextStyle(
+      fontWeight: yes ? FontWeight.w700 : null,
+      backgroundColor: yes ? scheme.primaryContainer : null,
+    );
+    final spans = <InlineSpan>[];
+    var at = 0;
+    for (var i = 0; i < words.length; i++) {
+      final w = words[i];
+      if (w.start > at) {
+        spans.add(TextSpan(text: text.substring(at, w.start), style: on(i > 0 && joined(i - 1))));
+      }
+      final recognizer = TapGestureRecognizer()..onTap = () => widget.onTap(i);
+      _recognizers.add(recognizer);
+      spans.add(
+        TextSpan(
+          text: w.text,
+          recognizer: recognizer,
+          semanticsLabel:
+              '${w.text}, ${marked(i) ? 'picked, tap to take it off' : 'tap to pick it'}',
+          mouseCursor: SystemMouseCursors.click,
+          style: on(marked(i)),
+        ),
+      );
+      at = w.end;
+    }
+    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+    return Text.rich(TextSpan(style: widget.style, children: spans));
   }
 }
 

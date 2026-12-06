@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Explain: tap several words.** In the Explain sheet, tap any words of the verse, or the names
+  and words under it, and tap again to take one off. Words side by side make one phrase, in order;
+  words apart are looked for together, so a sentence or verse counts only when it has every one of
+  them as written. The field shows what is picked, in the verse's order, with "…" between words
+  that are apart, and typing in it marks the same words in the verse. The sheet says which rule it
+  is using. Results start with a line of counts, there is a button to clear the words, and one at the
+  end to go back to them. Still no answer written by Berea, and nothing needs a connection.
+
 ## 0.9.4
 
 (0.9.3 was built but never published, so everything in it is here.)
