@@ -1,5 +1,17 @@
 # Changelog
 
+## Next
+
+- **Read a commentary on a whole chapter.** Above the first verse and below the last of every
+  chapter, "Commentary on Acts 23" opens the commentaries you have installed on the whole chapter,
+  one work at a time, in verse order. The work's title, author and licence stay at the top, and a
+  menu lists the works that speak on the chapter with how many comments each has. A comment that
+  covers several verses (Matthew Henry's "Acts 23:1-5") is printed once, under its range. Tap a verse
+  heading to go back to that verse in the Bible. The page opens on the work you read last, the
+  Catena Aurea can be narrowed to one writer, the introductions are folded at the top, and Previous
+  and Next carry on to the neighbouring chapter. Long chapters build only the comments on screen.
+  Nothing is written for you, and it works offline with the commentaries you already have.
+
 ## 0.9.4
 
 (0.9.3 was built but never published, so everything in it is here.)

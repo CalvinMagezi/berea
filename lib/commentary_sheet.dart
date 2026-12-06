@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' show min;
 
 import 'package:berea_harness/berea_harness.dart';
@@ -8,6 +9,10 @@ import 'app_state.dart';
 import 'catena_writers_sheet.dart';
 import 'keep_sheet.dart';
 import 'theme.dart';
+
+// The whole-chapter page shares this file's private widgets: the comment texts, their links and
+// the Catena blocks.
+part 'chapter_commentary_screen.dart';
 
 /// Longer comments show this much, with the rest a tap away, so a whole-book preface never
 /// has to lay out inside the sheet.
@@ -327,6 +332,9 @@ class _EntryComment extends StatefulWidget {
   final String? attribution;
   final int? verse;
   final KeepComment? onKeep;
+
+  /// When given, the verse heading opens the Bible at the comment's first verse.
+  final VoidCallback? onOpenVerse;
   const _EntryComment({
     required this.entry,
     required this.title,
@@ -334,6 +342,7 @@ class _EntryComment extends StatefulWidget {
     required this.attribution,
     required this.verse,
     required this.onKeep,
+    this.onOpenVerse,
   });
 
   @override
@@ -363,7 +372,7 @@ class _EntryCommentState extends State<_EntryComment> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Label(_rangeLabel(e)),
+          _Label(_rangeLabel(e), onOpen: widget.onOpenVerse),
           if (position != null)
             Text(position.label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           if (position == null)
@@ -527,7 +536,10 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
       dated = dated || visible.any((p) => p.voice?.date != null);
       blocks
         ..add(_Label(_rangeLabel(e)))
-        ..addAll([for (final p in visible) _catenaPart(e, p)])
+        ..addAll([
+          for (final p in visible)
+            _CatenaPartView(module: widget.module, entry: e, part: p, onKeep: widget.onKeep),
+        ])
         ..add(const SizedBox(height: 10));
     }
     return Column(
@@ -585,10 +597,27 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
       ],
     );
   }
+}
 
-  Widget _catenaPart(CommentaryEntry e, CatenaPart part) {
+/// One passage of the Catena Aurea on a verse: the verse as it prints it, a link between writers,
+/// or a named writer's quotation, which carries Keep.
+class _CatenaPartView extends StatelessWidget {
+  final CommentaryModule? module;
+  final CommentaryEntry entry;
+  final CatenaPart part;
+  final KeepComment? onKeep;
+  const _CatenaPartView({
+    required this.module,
+    required this.entry,
+    required this.part,
+    required this.onKeep,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final e = entry;
     final scheme = Theme.of(context).colorScheme;
-    final m = widget.module;
+    final m = module;
     final range = _rangeLabel(e);
     final muted = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
     final voice = part.voice;
@@ -615,7 +644,7 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
           ),
         );
       case CatenaKind.quotation:
-        final keep = widget.onKeep;
+        final keep = onKeep;
         final name = voice?.name ?? part.label ?? '';
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -659,12 +688,44 @@ class _CatenaEntriesState extends State<_CatenaEntries> {
 
 class _Label extends StatelessWidget {
   final String text;
-  const _Label(this.text);
+
+  /// When given, the label is a button that opens the verse it names in the Bible.
+  final VoidCallback? onOpen;
+  const _Label(this.text, {this.onOpen});
 
   @override
-  Widget build(BuildContext context) =>
-      Text(text, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary));
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    final label = Text(text, style: TextStyle(fontSize: 12, color: color));
+    final open = onOpen;
+    if (open == null) return label;
+    return Semantics(
+      button: true,
+      label: 'Open $text in the Bible',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: open,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _headingTap),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                text,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.north_east, size: 14, color: color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
+
+/// The least height of a verse heading that opens the Bible, so it is a fair target for a thumb.
+const _headingTap = 40.0;
 
 class _Muted extends StatelessWidget {
   final String text;
