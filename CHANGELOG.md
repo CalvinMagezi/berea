@@ -11,6 +11,12 @@
   Catena Aurea can be narrowed to one writer, the introductions are folded at the top, and Previous
   and Next carry on to the neighbouring chapter. Long chapters build only the comments on screen.
   Nothing is written for you, and it works offline with the commentaries you already have.
+- **Commentary on selected verses puts the verses first.** Select a verse in the middle of a
+  section and Commentary lists, for each work, the comments on the verses you selected first. A
+  comment on a longer passage (Matthew Henry on "Acts 23:1-5") stays under its range, now with a
+  line saying it is one comment on those verses and that its text does not mark which part is on
+  yours. Where a work has a comment on your verse itself, its longer comment folds away under "Also
+  in a comment on Acts 23:1-5", a tap from open.
 
 ## 0.9.4
 

@@ -212,6 +212,7 @@ class CommentaryPanel extends StatelessWidget {
                       moduleId: e.key,
                       entries: e.value,
                       verse: passage.verseStart,
+                      verseEnd: passage.verseEnd ?? passage.verseStart,
                       voice: voice,
                       onKeep: onKeep,
                     ),
@@ -255,6 +256,9 @@ class _ModuleComments extends StatelessWidget {
   /// The first verse the reader asked about; null when the passage is a whole chapter.
   final int? verse;
 
+  /// The last verse the reader asked about; null when the passage is a whole chapter.
+  final int? verseEnd;
+
   /// The Catena writer to open on, when this is the Catena.
   final String? voice;
   final KeepComment? onKeep;
@@ -263,6 +267,7 @@ class _ModuleComments extends StatelessWidget {
     required this.moduleId,
     required this.entries,
     this.verse,
+    this.verseEnd,
     this.voice,
     this.onKeep,
   });
@@ -271,6 +276,32 @@ class _ModuleComments extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final m = module;
+    final first = verse, last = verseEnd;
+    // A comment that runs past the verses asked about is on a longer passage, of which they are
+    // one part. Those on the verses themselves come first; the longer ones are shown whole when
+    // they are all the work has, and folded away when the work has something nearer.
+    bool longer(CommentaryEntry e) =>
+        first != null && last != null && (e.verseStart < first || e.verseEnd > last);
+    final near = [
+      for (final e in entries)
+        if (!longer(e)) e,
+    ];
+    final far = [
+      for (final e in entries)
+        if (longer(e)) e,
+    ];
+    Widget entryView(CommentaryEntry e) => _EntryComment(
+      entry: e,
+      title: '${m?.title ?? moduleId}, ${_rangeLabel(e)}',
+      keepTitle: '${m?.title ?? moduleId} on ${_rangeLabel(e)}',
+      attribution: m == null ? null : '${m.author} · ${m.licence}',
+      verse: verse,
+      onKeep: onKeep,
+      coverNote: longer(e)
+          ? 'One comment on verses ${e.verseStart}-${e.verseEnd}. Where it is on '
+                '${first == last ? 'verse $first' : 'verses $first-$last'} is not marked in the text.'
+          : null,
+    );
     final linked = _Links.maybeOf(context)?.open != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
@@ -292,16 +323,19 @@ class _ModuleComments extends StatelessWidget {
           const SizedBox(height: 6),
           if (moduleId == catenaModuleId)
             _CatenaEntries(module: m, entries: entries, voice: voice, onKeep: onKeep)
-          else
-            for (final e in entries)
-              _EntryComment(
-                entry: e,
-                title: '${m?.title ?? moduleId}, ${_rangeLabel(e)}',
-                keepTitle: '${m?.title ?? moduleId} on ${_rangeLabel(e)}',
-                attribution: m == null ? null : '${m.author} · ${m.licence}',
-                verse: verse,
-                onKeep: onKeep,
+          else ...[
+            for (final e in near) entryView(e),
+            if (near.isEmpty) for (final e in far) entryView(e),
+            if (near.isNotEmpty && far.isNotEmpty)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  'Also in a comment on ${far.map(_rangeLabel).join(', ')}',
+                  style: const TextStyle(fontSize: 14),
+                ),
+                children: [for (final e in far) entryView(e)],
               ),
+          ],
         ],
       ),
     );
@@ -335,6 +369,10 @@ class _EntryComment extends StatefulWidget {
 
   /// When given, the verse heading opens the Bible at the comment's first verse.
   final VoidCallback? onOpenVerse;
+
+  /// Said under the heading of a comment on more verses than were asked about, when the text
+  /// itself does not say which part is on them.
+  final String? coverNote;
   const _EntryComment({
     required this.entry,
     required this.title,
@@ -343,6 +381,7 @@ class _EntryComment extends StatefulWidget {
     required this.verse,
     required this.onKeep,
     this.onOpenVerse,
+    this.coverNote,
   });
 
   @override
@@ -374,7 +413,9 @@ class _EntryCommentState extends State<_EntryComment> {
         children: [
           _Label(_rangeLabel(e), onOpen: widget.onOpenVerse),
           if (position != null)
-            Text(position.label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+            Text(position.label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
+          else if (widget.coverNote case final note?)
+            Text(note, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           if (position == null)
             _CommentText(text: e.text, title: widget.title, source: _Source.of(e))
           else
