@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.9.5
 
 - **Read a commentary on a whole chapter.** Above the first verse and below the last of every
   chapter, "Commentary on Acts 23" opens the commentaries you have installed on the whole chapter,
