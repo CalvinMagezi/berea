@@ -1,7 +1,22 @@
 # Changelog
 
-## Unreleased
+## Next
 
+- **Read a commentary on a whole chapter.** Above the first verse and below the last of every
+  chapter, "Commentary on Acts 23" opens the commentaries you have installed on the whole chapter,
+  one work at a time, in verse order. The work's title, author and licence stay at the top, and a
+  menu lists the works that speak on the chapter with how many comments each has. A comment that
+  covers several verses (Matthew Henry's "Acts 23:1-5") is printed once, under its range. Tap a verse
+  heading to go back to that verse in the Bible. The page opens on the work you read last, the
+  Catena Aurea can be narrowed to one writer, the introductions are folded at the top, and Previous
+  and Next carry on to the neighbouring chapter. Long chapters build only the comments on screen.
+  Nothing is written for you, and it works offline with the commentaries you already have.
+- **Commentary on selected verses puts the verses first.** Select a verse in the middle of a
+  section and Commentary lists, for each work, the comments on the verses you selected first. A
+  comment on a longer passage (Matthew Henry on "Acts 23:1-5") stays under its range, now with a
+  line saying it is one comment on those verses and that its text does not mark which part is on
+  yours. Where a work has a comment on your verse itself, its longer comment folds away under "Also
+  in a comment on Acts 23:1-5", a tap from open.
 - **Explain: tap several words.** In the Explain sheet, tap any words of the verse, or the names
   and words under it, and tap again to take one off. Words side by side make one phrase, in order;
   words apart are looked for together, so a sentence or verse counts only when it has every one of

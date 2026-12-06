@@ -336,6 +336,68 @@ void main() {
     },
   );
 
+  testWidgets('a verse in a longer comment shows it whole, labelled with its range and verses', (
+    tester,
+  ) async {
+    final library = CommentaryLibrary()
+      ..open(
+        'core',
+        writePack(dir, 'core', [
+          ['MHCC', 44, 23, 1, 5, 'Verses 1-5\nSee here the character of an honest man.'],
+        ]),
+      );
+    await tester.pumpWidget(panel(library, Ref(bookFor('Acts')!, 23, 2, 2)));
+    expect(find.text('Acts 23:1-5'), findsOneWidget);
+    expect(find.textContaining('honest man'), findsOneWidget);
+    expect(
+      find.text('One comment on verses 1-5. Where it is on verse 2 is not marked in the text.'),
+      findsOneWidget,
+    );
+    library.closeAll();
+  });
+
+  testWidgets('a work with a comment on the verse itself folds its longer comment away', (
+    tester,
+  ) async {
+    final library = CommentaryLibrary()
+      ..open(
+        'core',
+        writePack(dir, 'core', [
+          ['JFB', 44, 23, 1, 5, 'A long section on the hearing.'],
+          ['JFB', 44, 23, 2, 2, 'Ananias the high priest.'],
+          ['MHCC', 44, 23, 1, 5, 'Henry on the hearing.'],
+        ]),
+      );
+    await tester.pumpWidget(panel(library, Ref(bookFor('Acts')!, 23, 2, 2)));
+    expect(find.text('Ananias the high priest.'), findsOneWidget);
+    expect(find.text('A long section on the hearing.'), findsNothing);
+    // Another work's only comment is still shown, whole.
+    expect(find.text('Henry on the hearing.'), findsOneWidget);
+    await tester.tap(find.text('Also in a comment on Acts 23:1-5'));
+    await tester.pumpAndSettle();
+    expect(find.text('A long section on the hearing.'), findsOneWidget);
+    library.closeAll();
+  });
+
+  testWidgets('verses that hold the whole comment show it with no note', (tester) async {
+    final library = CommentaryLibrary()
+      ..open(
+        'core',
+        writePack(dir, 'core', [
+          ['JFB', 44, 23, 1, 5, 'A long section on the hearing.'],
+          ['JFB', 44, 23, 2, 2, 'Ananias the high priest.'],
+          ['JFB', 44, 23, 6, 6, 'Not on these verses.'],
+        ]),
+      );
+    await tester.pumpWidget(panel(library, Ref(bookFor('Acts')!, 23, 1, 5)));
+    expect(find.text('A long section on the hearing.'), findsOneWidget);
+    expect(find.text('Ananias the high priest.'), findsOneWidget);
+    expect(find.textContaining('Not on these verses'), findsNothing);
+    expect(find.textContaining('is not marked in the text'), findsNothing);
+    expect(find.textContaining('Also in a comment on'), findsNothing);
+    library.closeAll();
+  });
+
   testWidgets('a verse with only introductions says so and still offers them', (tester) async {
     final library = CommentaryLibrary()
       ..open(

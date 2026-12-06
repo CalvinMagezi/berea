@@ -404,6 +404,38 @@ class CommentaryLibrary {
     [book, chapter, last, first],
   );
 
+  /// How many comments each installed work has on a chapter, in catalog order. Introductions are
+  /// not counted. A work with none on the chapter is left out.
+  List<(String module, int count)> chapterWorks(int book, int chapter) {
+    final counts = <String, int>{};
+    for (final db in _packs.values) {
+      try {
+        final rows = db.select(
+          'SELECT module, COUNT(*) AS n FROM entries '
+          'WHERE book = ? AND chapter = ? AND verse_start > 0 GROUP BY module',
+          [book, chapter],
+        );
+        for (final r in rows) {
+          if (r['module'] case final String module when r['n'] is int) {
+            counts[module] = (counts[module] ?? 0) + (r['n'] as int);
+          }
+        }
+      } on SqliteException {
+        continue;
+      }
+    }
+    final out = [for (final e in counts.entries) (e.key, e.value)];
+    out.sort((a, b) => _order(a.$1).compareTo(_order(b.$1)));
+    return out;
+  }
+
+  /// Every comment of one work on a chapter, in verse order. A comment that covers several
+  /// verses is one row, so a range is read once; introductions are left out.
+  List<CommentaryEntry> forChapter(int book, int chapter, String module) => _query(
+    'WHERE module = ? AND book = ? AND chapter = ? AND verse_start > 0 ORDER BY verse_start, id',
+    [module, book, chapter],
+  );
+
   /// The comments the full-text index matches with [match] (an FTS5 expression) in the books of
   /// [scope], nearest to [near] first: the same book before another, the same chapter before
   /// another, then by how many verses away. Book and chapter introductions are left out. At most
