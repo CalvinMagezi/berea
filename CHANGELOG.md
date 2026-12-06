@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.6
 
 - **Explain starts with an answer card.** Pick words and the top of the sheet now says what they
   are and where they connect, in quotations only. It shows the line of Nave or Torrey the words
