@@ -488,6 +488,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final showRed = s.settings.redLetters, showSupplied = s.settings.suppliedWords;
     final wide = MediaQuery.sizeOf(context).width >= wideLayoutBreakpoint;
     final tip = _tip && verses.isNotEmpty;
+    final chapterCommentary = !s.commentary.library.isEmpty;
     final noted = {
       for (final n in s.study.notes(book: book, chapter: chapter))
         for (var v = n.ref.verseStart!; v <= n.ref.verseEnd!; v++) v,
@@ -588,8 +589,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
                                 child: ListView.builder(
                                   controller: _scroll,
                                   padding: const EdgeInsets.fromLTRB(20 - _markGutter, 12, 20, 160),
-                                  itemCount: verses.length,
-                                  itemBuilder: (_, i) {
+                                  itemCount: verses.length + (chapterCommentary ? 2 : 0),
+                                  itemBuilder: (_, n) {
+                                    // The way into the whole chapter's commentary stands above
+                                    // the first verse and below the last.
+                                    if (chapterCommentary && (n == 0 || n == verses.length + 1)) {
+                                      return _ChapterCommentaryButton(
+                                        label: 'Commentary on ${book.name} $chapter',
+                                        onPressed: () =>
+                                            showChapterCommentary(context, s, book, chapter),
+                                      );
+                                    }
+                                    final i = n - (chapterCommentary ? 1 : 0);
                                     final v = verses[i];
                                     final on = _selected.contains(v.verse);
                                     final other = second[v.verse];
@@ -906,6 +917,27 @@ class _SectionHeading extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The way into every installed commentary on the whole chapter, above its first verse and below
+/// its last.
+class _ChapterCommentaryButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+  const _ChapterCommentaryButton({required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: _markGutter),
+      child: TextButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.menu_book_outlined, size: 18),
+        label: Text(label),
+      ),
+    ),
+  );
 }
 
 /// A quiet line above the verse the reader stopped at last time.
