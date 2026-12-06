@@ -8,6 +8,7 @@ import 'explain_commentary.dart';
 import 'ref_parser.dart';
 import 'scripture_links.dart';
 import 'search_text.dart';
+import 'topic_web.dart';
 import 'topics.dart';
 
 /// The answer card at the top of Explain: for a phrase on a verse, a few things quoted from the
@@ -260,8 +261,12 @@ class ExplainCard {
   /// Lines of Nave and Torrey filed under the phrase, at most [cardTopicsShown].
   final List<CardTopic> topics;
 
-  /// How many lines were filed under the phrase in all.
+  /// How many lines were filed under the phrase in all (or, for a [guessed] card, how many fit).
   final int topicsTotal;
+
+  /// True when no line is filed under the phrase and [topics] are instead lines that cite the verse,
+  /// chosen by a stated rule ([guessRule]); the card must not present them as the answer.
+  final bool guessed;
 
   /// One sentence from each installed commentary that has one on the verse.
   final List<ExplainSentence> sentences;
@@ -288,6 +293,7 @@ class ExplainCard {
     this.olderForms = const [],
     this.topics = const [],
     this.topicsTotal = 0,
+    this.guessed = false,
     this.sentences = const [],
     this.silent = const [],
     this.hasCommentaries = false,
@@ -302,6 +308,53 @@ class ExplainCard {
 }
 
 const cardTopicsShown = 3;
+
+/// The rule behind a guessed line, printed with it.
+const guessRule =
+    'Not filed under these words. Of the lines of Nave and Torrey that name this verse, the ones '
+    'that cite the fewest passages in all.';
+
+/// When no line of Nave or Torrey is filed under the words, the lines that name the verse itself
+/// (not only its chapter) with the fewest passages in all, one line for each topic, fewest first
+/// then by topic name. Only a rule, not a reading: a line that cites few passages is narrow, and
+/// that is all this says.
+List<(ExplainEntry, int)> _guessedLines(BibleDb bible, Ref verse, ExplainQuery phrase) {
+  final first = verse.verseStart ?? 1;
+  final out = <(ExplainEntry, int)>[];
+  for (final t in topicsCitingVerse(bible, verse.book.id, verse.chapter, first, phrase)) {
+    final lines = bible.topicLines(t.topic.id);
+    int? best;
+    for (var i = 0; i < lines.length; i++) {
+      final refs = lines[i].refs;
+      final names = refs.any(
+        (r) => r.book == verse.book.id && r.verse != 0 && topicRefCovers(r, verse.chapter, first),
+      );
+      if (!names) continue;
+      if (best == null || refs.length < lines[best].refs.length) best = i;
+    }
+    if (best == null) continue;
+    final label = cleanTopicText(lines[best].label);
+    final name = cleanTopicText(t.topic.name);
+    out.add((
+      ExplainEntry(
+        title: label.isEmpty ? name : '$name: $label',
+        source: BibleDb.topicWorkName(t.topic.work),
+        rule: guessRule,
+        refs: lines[best].refs,
+        topicId: t.topic.id,
+        firstLine: best,
+        lastLine: best,
+      ),
+      lines[best].refs.length,
+    ));
+  }
+  out.sort((a, b) {
+    final byCount = a.$2.compareTo(b.$2);
+    return byCount != 0 ? byCount : a.$1.title.compareTo(b.$1.title);
+  });
+  return out;
+}
+
 const cardVersesShown = 6;
 const _cardVerseCount = 3;
 
@@ -369,8 +422,12 @@ ExplainCard buildExplainCard(
   final verseText = bible.passage(verse, translation: translation).map((v) => v.text).join(' ');
   final verseWords = searchTokens(verseText).toSet();
 
+  final guess = entries.isEmpty && bible.hasTopics
+      ? [for (final (e, _) in _guessedLines(bible, verse, phrase)) e]
+      : const <ExplainEntry>[];
+  final shownEntries = entries.isNotEmpty ? entries : guess;
   final topics = [
-    for (final e in entries.take(cardTopicsShown))
+    for (final e in shownEntries.take(cardTopicsShown))
       CardTopic(e, [
         for (final r in e.refs.take(cardVersesShown))
           _verseFor(bible, topicRefLabel(r), _refOf(r), phrase, translation),
@@ -514,7 +571,8 @@ ExplainCard buildExplainCard(
   return ExplainCard(
     olderForms: phrase.olderForms,
     topics: topics,
-    topicsTotal: entries.length,
+    topicsTotal: shownEntries.length,
+    guessed: entries.isEmpty && guess.isNotEmpty,
     sentences: sentences,
     silent: silent,
     hasCommentaries: !library.isEmpty,

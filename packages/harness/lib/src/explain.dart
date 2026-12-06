@@ -137,6 +137,9 @@ String _clean(String s) => s
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
+/// [s] as the author's words for a heading: entities decoded, spaces tidied.
+String cleanTopicText(String s) => _clean(s);
+
 class _Topic {
   final int id;
   final String work;

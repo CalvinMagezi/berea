@@ -586,9 +586,15 @@ class _AnswerCard extends StatelessWidget {
     final several = card.topics.any((t) => t.entry.ambiguous);
     return [
       _Heading(
-        title: 'What Nave and Torrey call it',
+        title: card.guessed
+            ? 'Lines of Nave and Torrey that name this verse'
+            : 'What Nave and Torrey call it',
         rule: !state.db.hasTopics
             ? 'Nave and Torrey are an optional download.'
+            : card.guessed
+            ? 'No line is filed under $quoted. These name ${verse.label} and cite the fewest '
+                  'passages in all. That is the only reason they are here: Berea cannot tell which '
+                  'of them, if any, is about your words.'
             : several
             ? 'More than one line of Nave and Torrey fits these words, and nothing here can tell '
                   'which is meant. Each shows the rule that chose it.'
@@ -607,7 +613,11 @@ class _AnswerCard extends StatelessWidget {
         for (final t in card.topics) _CardTopic(state: state, topic: t, phrase: phrase),
         if (card.topicsTotal > card.topics.length)
           Text(
-            '${card.topicsTotal - card.topics.length} more filed lines are in the lists below.',
+            card.guessed
+                ? '${card.topicsTotal - card.topics.length} more lines name this verse; the '
+                      'topics list below has them.'
+                : '${card.topicsTotal - card.topics.length} more filed lines are in the lists '
+                      'below.',
             style: muted,
           ),
       ],

@@ -86,7 +86,9 @@ void main() {
     test('the lines after a phrase all belong to it, and a footnote mark is left out', () {
       final was = parseTreasury(_tskJohn11, book: john, chapter: 1).last;
       expect(was.phrase, 'the Word was');
-      expect([for (final r in was.refs) r.label], containsAll(['John 10:30-33', 'Philippians 2:6']));
+      expect([
+        for (final r in was.refs) r.label,
+      ], containsAll(['John 10:30-33', 'Philippians 2:6']));
       expect([for (final r in was.refs) r.label], contains('1 John 5:20'));
       expect(was.refs.map((r) => r.label).toSet().length, was.refs.length, reason: 'each once');
     });
@@ -183,9 +185,13 @@ void main() {
         ..execute('''
         CREATE TABLE topics(id INTEGER PRIMARY KEY, work TEXT, name TEXT);
         CREATE TABLE topic_lines(topic_id INTEGER, ord INTEGER, label TEXT, refs TEXT, PRIMARY KEY(topic_id, ord));
-        INSERT INTO topics VALUES (1, 'Nave', 'Word');
+        INSERT INTO topics VALUES (1, 'Nave', 'Word'), (2, 'Nave', 'Isaac'), (3, 'Nave', 'Moriah'),
+          (4, 'Torrey', 'Sacrifice');
         INSERT INTO topic_lines VALUES
-          (1, 0, 'A title of Jesus', '43:1:1:1:1;43:1:14:14:1;62:5:7:7:5;66:19:13:13:19');
+          (1, 0, 'A title of Jesus', '43:1:1:1:1;43:1:14:14:1;62:5:7:7:5;66:19:13:13:19'),
+          (2, 0, 'Offered by Abraham', '1:22:2:2:22;1:22:9:9:22;58:11:17:17:11'),
+          (3, 0, 'The land', '1:22:2:2:22'),
+          (4, 0, 'Of children', '1:22:0:0:22;2:13:2:2:13');
       ''')
         ..dispose();
       expect(bible.attachTopics('${dir.path}/t.sqlite'), isTrue);
@@ -273,6 +279,25 @@ void main() {
       expect(c.writers[0].sentence?.text, contains('In the beginning was the Word'));
       expect(c.writers[1].sentence?.text, contains('Word of the Father'));
       expect(c.writers[2].sentence, isNull);
+    });
+
+    test(
+      'with nothing filed under the words, the narrowest lines naming the verse are offered as a guess',
+      () {
+        final c = card('only son', Ref(bookById(_genesis), 22, 2, 2));
+        expect(c.guessed, isTrue);
+        expect(
+          [for (final t in c.topics) t.entry.title],
+          ['Moriah: The land', 'Isaac: Offered by Abraham'],
+        );
+        expect(c.topics.first.entry.rule, guessRule);
+        expect(c.topics.first.verses.single.label, 'Genesis 22:2');
+        expect(c.topicsTotal, 2, reason: 'a line that names only the whole chapter is left out');
+      },
+    );
+
+    test('a line filed under the words is the answer, not a guess', () {
+      expect(card('the Word').guessed, isFalse);
     });
 
     test('a verse outside the Gospels has no Catena part', () {
