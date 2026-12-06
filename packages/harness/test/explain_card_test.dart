@@ -116,6 +116,16 @@ void main() {
       expect(treasuryFit('with', ExplainQuery('the Word was with God')), isNull);
       expect(treasuryFit('the Word', ExplainQuery('the Word was with God')), 2);
       expect(treasuryFit('the beginning', the), isNull);
+      expect(
+        treasuryFit('the poor', ExplainQuery('poor in spirit')),
+        2,
+        reason: '"the" is dropped',
+      );
+      expect(
+        treasuryFit('my', ExplainQuery('my shepherd')),
+        isNull,
+        reason: 'a function word alone',
+      );
     });
 
     test('the older English of the King James text counts as the phrase', () {
@@ -295,6 +305,25 @@ void main() {
         expect(c.topicsTotal, 2, reason: 'a line that names only the whole chapter is left out');
       },
     );
+
+    test('a guessed line with a word of the phrase in its heading comes before a narrower one', () {
+      final c = card('offered', Ref(bookById(_genesis), 22, 2, 2));
+      expect(c.guessed, isTrue);
+      expect(c.topics.first.entry.title, 'Isaac: Offered by Abraham');
+    });
+
+    test('where the verse fits: chapter, book, the books the Treasury ties it to', () {
+      final f = card('the Word').fits!;
+      expect(f.chapter.label, 'John 1');
+      expect(f.chapters, 21);
+      expect(f.bookNumber, 43);
+      expect(f.newTestament, isTrue);
+      expect(f.chapterCommentary, isTrue, reason: 'the pack has comments on John 1');
+      expect(f.treasuryRefs, greaterThan(15));
+      expect(f.treasuryBooks.first.$2, greaterThanOrEqualTo(f.treasuryBooks.last.$2));
+      expect(f.treasuryBooks.map((b) => b.$1.name), containsAll(['John', 'Revelation', 'Hebrews']));
+      expect(f.topics, 1, reason: 'one topic of the test pack cites John 1:1');
+    });
 
     test('a line filed under the words is the answer, not a guess', () {
       expect(card('the Word').guessed, isFalse);

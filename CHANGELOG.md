@@ -12,6 +12,12 @@
   Bible, so "your only son" is also looked for as "thy only son" and "thine only son", and the
   sheet says so. The lists that used to be the whole sheet are folded under "All the lists for ...".
   Nothing is written for you, and it works offline.
+- **Explain says where the verse fits.** At the top of the card: the section the BSB heads the
+  verse under, the chapter (with a way into its commentary), the book and its place among the 66,
+  and how many passages in how many books the Treasury of Scripture Knowledge and the OpenBible
+  cross references tie the verse to. When no line of Nave or Torrey is filed under your words, the
+  card offers the lines that name the verse instead, those with a word of your phrase first and
+  then the narrowest, labelled as not filed under your words.
 
 ## 0.9.5
 

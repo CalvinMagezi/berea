@@ -8,6 +8,7 @@ import 'explain_commentary.dart';
 import 'ref_parser.dart';
 import 'scripture_links.dart';
 import 'search_text.dart';
+import 'sword.dart' show otBookCount;
 import 'topic_web.dart';
 import 'topics.dart';
 
@@ -175,22 +176,35 @@ bool _holds(List<String> whole, List<String> part) {
   return false;
 }
 
+List<String> _core(List<String> words) {
+  var from = 0, to = words.length;
+  while (from < to && searchStopWords.contains(words[from])) {
+    from++;
+  }
+  while (to > from && searchStopWords.contains(words[to - 1])) {
+    to--;
+  }
+  return words.sublist(from, to);
+}
+
 /// How [anchor] answers [phrase]: 0 the same words, 1 the anchor has the phrase's words, 2 the
-/// phrase has the anchor's words (an anchor of function words alone does not count), null when
-/// neither. Older wordings of the phrase count as the phrase, since the Treasury is printed
-/// against the King James text.
+/// phrase has the anchor's words, null when neither. Function words at either end ("the", "my",
+/// "of") do not count in 1 and 2, so an anchor of function words alone fits nothing. Older wordings
+/// of the phrase count as the phrase, since the Treasury is printed against the King James text.
 int? treasuryFit(String anchor, ExplainQuery phrase) {
   final a = searchTokens(anchor);
   if (a.isEmpty) return null;
+  final inner = _core(a);
   final groups = [...phrase.groups, for (final o in phrase.olderQueries) ...o.groups];
   int? best;
   for (final g in groups) {
     int? fit;
+    final core = _core(g);
     if (g.join(' ') == a.join(' ')) {
       fit = 0;
-    } else if (_holds(a, g)) {
+    } else if (core.isNotEmpty && _holds(a, core)) {
       fit = 1;
-    } else if (a.any((t) => !searchStopWords.contains(t)) && _holds(g, a)) {
+    } else if (inner.isNotEmpty && _holds(g, inner)) {
       fit = 2;
     }
     if (fit != null && (best == null || fit < best)) best = fit;
@@ -254,6 +268,107 @@ class CardWriter {
   const CardWriter(this.voice, this.sentence);
 }
 
+/// Where the verse stands, from the verse outward, each rung read from one source: the section
+/// the publisher heads, the chapter, the book, and the books the Treasury of Scripture Knowledge
+/// and the OpenBible cross references tie the verse to. Counts and names only; nothing is said
+/// about what the verse is for.
+class WhereItFits {
+  /// The BSB heading over the verse and the verses it runs over; null when the database has none.
+  final String? sectionTitle;
+  final Ref? section;
+
+  /// The chapter, how many chapters the book has, and whether any installed commentary speaks on it.
+  final Ref chapter;
+  final int chapters;
+  final bool chapterCommentary;
+
+  /// The book's place in the Bible: 1 to 66, and whether it is in the New Testament.
+  final int bookNumber;
+  final bool newTestament;
+
+  /// Books the Treasury's lists on this verse point to, most references first, and how many
+  /// references that is; empty when the Treasury is not installed.
+  final List<(Book, int)> treasuryBooks;
+  final int treasuryRefs;
+
+  /// The same for OpenBible's cross references from the verse; empty without them.
+  final List<(Book, int)> crossBooks;
+  final int crossRefs;
+
+  /// How many topics of Nave and Torrey cite the verse; null without the topics pack.
+  final int? topics;
+  const WhereItFits({
+    this.sectionTitle,
+    this.section,
+    required this.chapter,
+    required this.chapters,
+    this.chapterCommentary = false,
+    required this.bookNumber,
+    required this.newTestament,
+    this.treasuryBooks = const [],
+    this.treasuryRefs = 0,
+    this.crossBooks = const [],
+    this.crossRefs = 0,
+    this.topics,
+  });
+}
+
+/// The books of [refs] with how many of the references are in each, most first, then in Bible order.
+List<(Book, int)> _booksOf(Iterable<Ref> refs) {
+  final counts = <int, int>{};
+  for (final r in refs) {
+    counts[r.book.id] = (counts[r.book.id] ?? 0) + 1;
+  }
+  final out = [for (final e in counts.entries) (bookById(e.key), e.value)];
+  out.sort((a, b) => a.$2 != b.$2 ? b.$2.compareTo(a.$2) : a.$1.id.compareTo(b.$1.id));
+  return out;
+}
+
+WhereItFits _whereItFits(
+  BibleDb bible,
+  CommentaryLibrary library,
+  Ref verse,
+  String translation,
+  List<Ref> treasury,
+  bool treasuryInstalled,
+) {
+  final first = verse.verseStart ?? 1;
+  final headings = bible.headings(verse.book, verse.chapter, translation: translation);
+  Heading? over;
+  for (final h in headings) {
+    if (h.verse > first) continue;
+    // The section heading, not a division above it or a stanza below it, when there is one.
+    if (over == null || h.rank == 1 || (over.rank != 1 && h.rank >= over.rank)) over = h;
+  }
+  Ref? section;
+  if (over != null) {
+    final span = sectionSpan(headings, over, bible.lastVerse(verse.book, verse.chapter));
+    section = Ref(verse.book, verse.chapter, span.start, span.end);
+  }
+  var cross = <Ref>[];
+  try {
+    cross = [for (final x in bible.xrefs(verse, k: 200)) x.to];
+  } on Object {
+    cross = [];
+  }
+  return WhereItFits(
+    sectionTitle: over == null ? null : cleanTopicText(over.text),
+    section: section,
+    chapter: Ref(verse.book, verse.chapter),
+    chapters: bible.chapterCount(verse.book, translation: translation),
+    chapterCommentary: library.chapterWorks(verse.book.id, verse.chapter).isNotEmpty,
+    bookNumber: verse.book.id,
+    newTestament: verse.book.id > otBookCount,
+    treasuryBooks: treasuryInstalled ? _booksOf(treasury) : const [],
+    treasuryRefs: treasuryInstalled ? treasury.length : 0,
+    crossBooks: _booksOf(cross),
+    crossRefs: cross.length,
+    topics: bible.hasTopics
+        ? topicsCitingVerse(bible, verse.book.id, verse.chapter, first).length
+        : null,
+  );
+}
+
 class ExplainCard {
   /// The older wordings looked for as well, shown so a gap in wording never reads as "none".
   final List<String> olderForms;
@@ -289,6 +404,9 @@ class ExplainCard {
 
   /// True when the Catena Aurea is installed and has comments on the verse.
   final bool catena;
+
+  /// Where the verse stands in its section, chapter, book and the Bible; null for an empty card.
+  final WhereItFits? fits;
   const ExplainCard({
     this.olderForms = const [],
     this.topics = const [],
@@ -302,6 +420,7 @@ class ExplainCard {
     this.treasuryMore = 0,
     this.writers = const [],
     this.catena = false,
+    this.fits,
   });
 
   static const empty = ExplainCard();
@@ -311,16 +430,20 @@ const cardTopicsShown = 3;
 
 /// The rule behind a guessed line, printed with it.
 const guessRule =
-    'Not filed under these words. Of the lines of Nave and Torrey that name this verse, the ones '
-    'that cite the fewest passages in all.';
+    'Not filed under these words. Of the lines of Nave and Torrey that name this verse, those '
+    'with a word of your phrase in their name or heading come first, then those that cite the '
+    'fewest passages in all.';
 
 /// When no line of Nave or Torrey is filed under the words, the lines that name the verse itself
-/// (not only its chapter) with the fewest passages in all, one line for each topic, fewest first
-/// then by topic name. Only a rule, not a reading: a line that cites few passages is narrow, and
-/// that is all this says.
+/// (not only its chapter), one line for each topic: first those with a word of the phrase in the
+/// topic's name or the line's heading, then the fewest passages in all, then by name. Only a rule,
+/// not a reading: a line that cites few passages is narrow, and that is all this says.
 List<(ExplainEntry, int)> _guessedLines(BibleDb bible, Ref verse, ExplainQuery phrase) {
   final first = verse.verseStart ?? 1;
+  final words = phrase.content.toSet();
+  bool has(String text) => searchTokens(text).any(words.contains);
   final out = <(ExplainEntry, int)>[];
+  final named = <ExplainEntry>{};
   for (final t in topicsCitingVerse(bible, verse.book.id, verse.chapter, first, phrase)) {
     final lines = bible.topicLines(t.topic.id);
     int? best;
@@ -335,20 +458,21 @@ List<(ExplainEntry, int)> _guessedLines(BibleDb bible, Ref verse, ExplainQuery p
     if (best == null) continue;
     final label = cleanTopicText(lines[best].label);
     final name = cleanTopicText(t.topic.name);
-    out.add((
-      ExplainEntry(
-        title: label.isEmpty ? name : '$name: $label',
-        source: BibleDb.topicWorkName(t.topic.work),
-        rule: guessRule,
-        refs: lines[best].refs,
-        topicId: t.topic.id,
-        firstLine: best,
-        lastLine: best,
-      ),
-      lines[best].refs.length,
-    ));
+    final entry = ExplainEntry(
+      title: label.isEmpty ? name : '$name: $label',
+      source: BibleDb.topicWorkName(t.topic.work),
+      rule: guessRule,
+      refs: lines[best].refs,
+      topicId: t.topic.id,
+      firstLine: best,
+      lastLine: best,
+    );
+    if (has(name) || has(label)) named.add(entry);
+    out.add((entry, lines[best].refs.length));
   }
   out.sort((a, b) {
+    final byWord = (named.contains(a.$1) ? 0 : 1).compareTo(named.contains(b.$1) ? 0 : 1);
+    if (byWord != 0) return byWord;
     final byCount = a.$2.compareTo(b.$2);
     return byCount != 0 ? byCount : a.$1.title.compareTo(b.$1.title);
   });
@@ -483,6 +607,7 @@ ExplainCard buildExplainCard(
   final treasuryInstalled = library.modules().any((m) => m.id == treasuryModuleId);
   final fitted = <CardTreasury>[];
   var more = 0;
+  final reach = <Ref>{};
   if (treasuryInstalled) {
     final seen = <String>{};
     final all = <(int, TreasuryAnchor)>[];
@@ -493,8 +618,6 @@ ExplainCard buildExplainCard(
         chapter: e.chapter,
         exists: (r) => bible.exists(r, translation: translation),
       )) {
-        final fit = treasuryFit(a.phrase, phrase);
-        if (fit == null || !seen.add(a.phrase.toLowerCase())) continue;
         final refs = [
           for (final r in a.refs)
             if (!(r.book.id == verse.book.id &&
@@ -503,6 +626,9 @@ ExplainCard buildExplainCard(
                 (r.verseEnd ?? r.verseStart ?? 0) <= last))
               r,
         ];
+        reach.addAll(refs);
+        final fit = treasuryFit(a.phrase, phrase);
+        if (fit == null || !seen.add(a.phrase.toLowerCase())) continue;
         if (refs.isEmpty) continue;
         all.add((fit, TreasuryAnchor(a.phrase, refs)));
       }
@@ -581,6 +707,7 @@ ExplainCard buildExplainCard(
     treasuryMore: more,
     writers: writers,
     catena: catenaEntries.isNotEmpty,
+    fits: _whereItFits(bible, library, verse, translation, reach.toList(), treasuryInstalled),
   );
 }
 

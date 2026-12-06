@@ -517,6 +517,122 @@ List<Widget> _filedUnder(
   ];
 }
 
+/// "Where this fits": the verse's section, chapter and book, and the books the Treasury and the
+/// cross references tie it to. Each line is read from one source and says nothing of what the verse
+/// is for.
+class _Fits extends StatelessWidget {
+  final AppState state;
+  final Ref verse;
+  final WhereItFits fits;
+  const _Fits({required this.state, required this.verse, required this.fits});
+
+  static String _books(List<(Book, int)> books) {
+    final first = books.take(6).map((b) => '${b.$1.name} ${b.$2}').join(', ');
+    return books.length > 6 ? '$first and ${books.length - 6} more books' : first;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
+    Widget row(String label, Widget child) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(label, style: muted.copyWith(fontWeight: FontWeight.w600)),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    );
+    final section = fits.section;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Heading(
+          title: 'Where this fits',
+          rule:
+              "Read from the BSB's headings, the order of the books, the Treasury of Scripture "
+              "Knowledge and OpenBible's cross references. Berea does not say what the verse is for.",
+        ),
+        if (fits.sectionTitle != null && section != null)
+          row(
+            'Section',
+            InkWell(
+              onTap: () => openPassageInBible(context, state, section),
+              child: Text(
+                '“${fits.sectionTitle}” · ${section.label}',
+                style: TextStyle(color: scheme.primary, fontSize: 14),
+              ),
+            ),
+          ),
+        row(
+          'Chapter',
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '${fits.chapter.label} · chapter ${fits.chapter.chapter} of ${fits.chapters}  ',
+                style: const TextStyle(fontSize: 14),
+              ),
+              if (fits.chapterCommentary)
+                InkWell(
+                  onTap: () => showChapterCommentary(
+                    context,
+                    state,
+                    fits.chapter.book,
+                    fits.chapter.chapter,
+                  ),
+                  child: Text(
+                    'Commentary on ${fits.chapter.label}',
+                    style: TextStyle(color: scheme.primary, fontSize: 14),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        row(
+          'Book',
+          Text(
+            '${verse.book.name} · book ${fits.bookNumber} of 66 · '
+            '${fits.newTestament ? 'New' : 'Old'} Testament',
+            style: const TextStyle(fontSize: 14),
+          ),
+        ),
+        if (fits.treasuryRefs > 0 || fits.crossRefs > 0 || fits.topics != null)
+          row(
+            'Elsewhere',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (fits.treasuryRefs > 0)
+                  Text(
+                    'The Treasury ties this verse to ${countOf(fits.treasuryRefs, 'passage')} in '
+                    '${countOf(fits.treasuryBooks.length, 'book')}: ${_books(fits.treasuryBooks)}.',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                if (fits.crossRefs > 0)
+                  Text(
+                    "OpenBible's cross references from it: ${countOf(fits.crossRefs, 'passage')} "
+                    'in ${countOf(fits.crossBooks.length, 'book')}: ${_books(fits.crossBooks)}.',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                if (fits.topics != null)
+                  Text(
+                    '${countOf(fits.topics!, 'topic')} of Nave and Torrey cite it.',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// A line of Nave or Torrey with the stray marks its heading can carry ("OF OUR SOULS", ". Justification")
 /// trimmed from its start; the words are the author's.
 String _heading(String title) => title.replaceFirst(RegExp(r'^[\s.,;:\-]+'), '').trim();
@@ -563,6 +679,7 @@ class _AnswerCard extends StatelessWidget {
               'Berea writes none of it.',
               style: muted.copyWith(fontSize: 12),
             ),
+            if (card.fits case final fits?) _Fits(state: state, verse: verse, fits: fits),
             if (card.olderForms.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(

@@ -289,6 +289,10 @@ void main() {
     expect(find.textContaining('one of the seven--deacons'), findsOneWidget);
     expect(find.textContaining('Berea writes none of it.'), findsOneWidget);
     expect(find.textContaining('Also looked for'), findsNothing, reason: 'no older wording here');
+    // Where the verse fits: the chapter and the book, each read from one source.
+    expect(find.text('Where this fits'), findsOneWidget);
+    expect(find.textContaining('Acts 21 · chapter 21 of 28'), findsOneWidget);
+    expect(find.textContaining('Acts · book 44 of 66 · New Testament'), findsOneWidget);
     // The first sentence on the verse, with the work and where it stands.
     expect(find.textContaining('On Acts 21:8-10 · tap to open it'), findsOneWidget);
     // The lists that were the sheet before the card are one tap away, closed.
