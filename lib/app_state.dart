@@ -461,9 +461,24 @@ class AppState extends ChangeNotifier {
         for (final (id, file) in packs) {
           library.open(id, file);
         }
+        final inBible = explainInBible(
+          bible,
+          query,
+          verse,
+          translation: translation,
+          scope: scope,
+        );
         return Explanation(
           explainInCommentary(library, query, verse, scope: scope),
-          explainInBible(bible, query, verse, translation: translation, scope: scope),
+          inBible,
+          buildExplainCard(
+            bible,
+            library,
+            query,
+            verse,
+            translation: translation,
+            entries: inBible.entries,
+          ),
         );
       } finally {
         library.closeAll();

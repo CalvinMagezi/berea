@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Explain starts with an answer card.** Pick words and the top of the sheet now says what they
+  are and where they connect, in quotations only. It shows the line of Nave or Torrey the words
+  are filed under, with the text of each verse it cites (and a note where the BSB does not have the
+  words); one whole sentence from each commentary on your verse; the references the Treasury of
+  Scripture Knowledge prints under the same words, each with its verse; and, on a Gospel verse, the
+  writers the Catena Aurea quotes, with their sentence if it has your words. Every part says the
+  rule that chose it. The commentaries and the Treasury print the older English of the King James
+  Bible, so "your only son" is also looked for as "thy only son" and "thine only son", and the
+  sheet says so. The lists that used to be the whole sheet are folded under "All the lists for ...".
+  Nothing is written for you, and it works offline.
+
 ## 0.9.5
 
 - **Read a commentary on a whole chapter.** Above the first verse and below the last of every

@@ -92,6 +92,14 @@ void main() {
     await settle(tester);
   }
 
+  /// Opens the fold that holds the lists Explain showed before it had a card.
+  Future<void> openLists(WidgetTester tester) async {
+    final fold = find.textContaining('All the lists for');
+    await tester.ensureVisible(fold);
+    await tester.tap(fold);
+    await tester.pumpAndSettle();
+  }
+
   /// The verse's own text, the Text.rich that holds each word as a tap.
   Finder verseText() =>
       find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith('Leaving'));
@@ -155,6 +163,7 @@ void main() {
     await tapWord(tester, 'Philip');
     await tapWord(tester, 'Seven');
     await settle(tester);
+    await openLists(tester);
     expect(
       find.textContaining('are not side by side, so Berea looks for sentences and verses'),
       findsOneWidget,
@@ -172,6 +181,7 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing, reason: 'still waiting for taps');
     await tapWord(tester, 'Caesarea');
     await settle(tester);
+    await openLists(tester);
     expect(find.text('Earlier in Acts'), findsOneWidget);
     expect(fieldText(tester), 'Caesarea … Philip');
   });
@@ -248,13 +258,18 @@ void main() {
     await show(tester, state);
     await tester.tap(find.widgetWithText(FilterChip, 'the Seven'));
     await settle(tester);
+    await openLists(tester);
     expect(find.text('In the commentaries on Acts 21:8'), findsOneWidget);
     expect(
       find.textContaining('Sentences with “the Seven” as written'),
       findsWidgets,
       reason: 'each list says its rule',
     );
-    expect(find.textContaining('one of the seven--deacons'), findsOneWidget);
+    expect(
+      find.textContaining('one of the seven--deacons'),
+      findsNWidgets(2),
+      reason: 'once on the card, once in the list',
+    );
     expect(
       find.textContaining('Robert Jamieson, A. R. Fausset and David Brown, 1871'),
       findsWidgets,
@@ -262,6 +277,37 @@ void main() {
     // The Acts 6 sentence is under Elsewhere in Acts, by chapter, and opens from its fold.
     expect(find.text('Elsewhere in Acts'), findsOneWidget);
     expect(find.textContaining('Acts 6 · 1 sentence'), findsOneWidget);
+  });
+
+  testWidgets('the answer card comes first, and the old lists are folded under it', (tester) async {
+    final state = (await tester.runAsync(open))!;
+    await tester.runAsync(() => install(state));
+    await show(tester, state, phrase: 'the Seven');
+    expect(find.text('\u201cthe Seven\u201d at Acts 21:8'), findsOneWidget);
+    expect(find.text('What Nave and Torrey call it'), findsOneWidget);
+    expect(find.text('What the commentaries say on Acts 21:8'), findsOneWidget);
+    expect(find.textContaining('one of the seven--deacons'), findsOneWidget);
+    expect(find.textContaining('Berea writes none of it.'), findsOneWidget);
+    expect(find.textContaining('Also looked for'), findsNothing, reason: 'no older wording here');
+    // The first sentence on the verse, with the work and where it stands.
+    expect(find.textContaining('On Acts 21:8-10 · tap to open it'), findsOneWidget);
+    // The lists that were the sheet before the card are one tap away, closed.
+    expect(find.text('In the commentaries on Acts 21:8'), findsNothing);
+    expect(find.text('Elsewhere in Acts'), findsNothing);
+    final card = tester.getTopLeft(find.text('What the commentaries say on Acts 21:8')).dy;
+    final fold = tester.getTopLeft(find.textContaining('All the lists for')).dy;
+    expect(card, lessThan(fold));
+    await openLists(tester);
+    expect(find.text('In the commentaries on Acts 21:8'), findsOneWidget);
+  });
+
+  testWidgets('older English is looked for and said, so a gap in wording is not read as none', (
+    tester,
+  ) async {
+    final state = (await tester.runAsync(open))!;
+    await tester.runAsync(() => install(state));
+    await show(tester, state, phrase: 'your servant');
+    expect(find.textContaining('Also looked for: thy servant, thine servant.'), findsOneWidget);
   });
 
   testWidgets('a sentence opens its comment, and a printed reference opens the Bible', (
@@ -295,6 +341,7 @@ void main() {
   ) async {
     final state = (await tester.runAsync(open))!;
     await show(tester, state, phrase: 'Philip');
+    await openLists(tester);
     expect(find.text('Earlier in Acts'), findsOneWidget);
     expect(find.text('Acts 1:13'), findsOneWidget);
     await tester.tap(find.text('Acts 1:13'));
@@ -316,6 +363,12 @@ void main() {
     final state = (await tester.runAsync(open))!;
     await tester.runAsync(() => install(state));
     await show(tester, state, phrase: 'zebra');
+    expect(
+      find.textContaining('None of the commentaries installed has a sentence on Acts 21:8'),
+      findsOneWidget,
+      reason: 'the card says so too',
+    );
+    await openLists(tester);
     expect(
       find.textContaining('No sentence of the installed commentaries on Acts 21:8 has'),
       findsOneWidget,
@@ -347,7 +400,7 @@ void main() {
       ..dispose();
     state.db.attachTopics(state.topicsPackPath);
     await show(tester, state, phrase: 'Philip');
-    expect(find.text('Filed under \u201cPhilip\u201d · 1'), findsOneWidget);
+    expect(find.text('What Nave and Torrey call it'), findsOneWidget);
     expect(find.textContaining('One of the seven servants'), findsWidgets);
     expect(find.textContaining("Nave's Topical Bible"), findsWidgets);
     expect(find.textContaining('tap to open the topic'), findsOneWidget);
@@ -369,14 +422,12 @@ void main() {
         ..dispose();
       state.db.attachTopics(state.topicsPackPath);
       await show(tester, state, phrase: 'Philip');
+      await openLists(tester);
       expect(find.text('Topics that cite Acts 21:8 · 2'), findsOneWidget);
       final names = [
         for (final t in tester.widgetList<ListTile>(find.byType(ListTile))) (t.title as Text).data,
       ];
-      expect(names.skip(1), [
-        'Philip',
-        'Evangelists',
-      ], reason: 'the first row is the line filed under the phrase');
+      expect(names.skip(1), ['Philip', 'Evangelists'], reason: 'the first tile is the fold');
     },
   );
 }
