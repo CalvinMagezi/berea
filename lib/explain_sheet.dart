@@ -337,110 +337,126 @@ class _ExplainPanelState extends State<ExplainPanel> {
     ];
     return [
       const SizedBox(height: 4),
-      if (counted.isNotEmpty) Text('For $quoted: ${counted.join(' · ')}.', style: muted),
-      if (entries.isNotEmpty) ..._filedUnder(context, _s, quoted, entries),
-      if (library.isEmpty)
-        Text(
-          'No commentaries are installed. They are optional: open Settings and download them '
-          'under Commentaries.',
-          style: muted,
-        )
-      else ...[
-        _Heading(
-          title: 'In the commentaries on ${verse.label}',
-          rule: 'Sentences with $quoted as written, from the comments on this verse.',
-        ),
-        if (hereExact.isEmpty)
-          _None('No sentence of the installed commentaries on ${verse.label} has $quoted.')
-        else
-          _Sentences(state: _s, sentences: hereExact, phrase: phrase),
-        if (nearExact.isNotEmpty) ...[
-          _Heading(
-            title: 'On the verses beside it',
-            rule: 'Sentences with $quoted as written, from the comments on $nearLabel.',
-          ),
-          _Sentences(state: _s, sentences: nearExact, phrase: phrase),
-        ],
-        if (wordsOnly.isNotEmpty)
-          _Fold(
-            title: 'Has the words, not the exact phrase · ${wordsOnly.length}',
-            rule:
-                'Sentences from the comments on ${verse.label} and the verses beside it that have '
-                'every word of $quoted, or a form of it, in another order or place.',
-            child: _Sentences(state: _s, sentences: wordsOnly, phrase: phrase),
-          ),
-        _ElsewhereHeading(scope: inScope, quoted: quoted),
-        BookScopeBar(scope: _scope, onChanged: _setScope, counts: bible.byBook, noun: 'verse'),
-        if (bible.byBook.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text(
-              'The bars count verses of the ${bible.translation ?? _s.settings.translation} '
-              '${phrase.together ? 'that have all the words of' : 'that have'} $quoted.',
-              style: muted.copyWith(fontSize: 12),
-            ),
-          ),
-        const SizedBox(height: 8),
-        if (c.elsewhere.isEmpty)
-          _None('No other comment on $inScope has $quoted.')
-        else
-          _ByChapter(state: _s, sentences: c.elsewhere, phrase: phrase),
-        if (c.capped)
-          Text(
-            'This phrase is in very many comments, so these are from the ones nearest this verse.',
-            style: muted.copyWith(fontSize: 12),
-          ),
-      ],
+      _AnswerCard(state: _s, verse: verse, phrase: phrase, card: found.card),
       const SizedBox(height: 8),
-      _Heading(
-        title: 'Earlier in $inScope',
-        rule:
-            'Verses of the ${bible.translation ?? _s.settings.translation} before this one with '
-            '$quoted as written.',
-      ),
-      if (bible.earlier.isEmpty)
-        _None('No earlier verse in $inScope has $quoted.')
-      else
-        _EarlierVerses(state: _s, verses: bible.earlier, phrase: phrase),
-      const SizedBox(height: 8),
-      if (!_s.db.hasTopics)
-        Text(
-          "Nave's and Torrey's topics are an optional download in Settings. With them, the topics "
-          'that cite this verse are listed here.',
-          style: muted,
-        )
-      else ...[
-        _Heading(
-          title: 'Topics that cite ${verse.label} · ${bible.topics.length}',
-          rule:
-              "From Nave's Topical Bible and Torrey's New Topical Textbook, each in the author's "
-              'own words. Topics with a word of $quoted in their name come first.',
-        ),
-        if (bible.topics.isEmpty)
-          _None('No topic of Nave or Torrey cites ${verse.label}.')
-        else
-          for (final t in bible.topics.take(_topicsListed))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(t.topic.name),
-              subtitle: Text(
-                [
-                  BibleDb.topicWorkName(t.topic.work),
-                  if (t.namesPhrase) 'Name has a word of your phrase',
-                  if (t.labels.isNotEmpty) t.labels.first,
-                ].join(' · '),
+      // Everything the sheet listed before the card, in the same order, under one fold.
+      _Fold(
+        title: 'All the lists for $quoted',
+        rule: counted.isEmpty
+            ? 'Nothing else was found for these words.'
+            : 'For $quoted: ${counted.join(' · ')}. Each list says the rule that found it.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (entries.length > found.card.topics.length)
+              ..._filedUnder(context, _s, quoted, entries),
+            if (library.isEmpty)
+              Text(
+                'No commentaries are installed. They are optional: open Settings and download them '
+                'under Commentaries.',
+                style: muted,
+              )
+            else ...[
+              _Heading(
+                title: 'In the commentaries on ${verse.label}',
+                rule: 'Sentences with $quoted as written, from the comments on this verse.',
               ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => TopicScreen(state: _s, topic: t.topic),
+              if (hereExact.isEmpty)
+                _None('No sentence of the installed commentaries on ${verse.label} has $quoted.')
+              else
+                _Sentences(state: _s, sentences: hereExact, phrase: phrase),
+              if (nearExact.isNotEmpty) ...[
+                _Heading(
+                  title: 'On the verses beside it',
+                  rule: 'Sentences with $quoted as written, from the comments on $nearLabel.',
                 ),
+                _Sentences(state: _s, sentences: nearExact, phrase: phrase),
+              ],
+              if (wordsOnly.isNotEmpty)
+                _Fold(
+                  title: 'Has the words, not the exact phrase · ${wordsOnly.length}',
+                  rule:
+                      'Sentences from the comments on ${verse.label} and the verses beside it that have '
+                      'every word of $quoted, or a form of it, in another order or place.',
+                  child: _Sentences(state: _s, sentences: wordsOnly, phrase: phrase),
+                ),
+              _ElsewhereHeading(scope: inScope, quoted: quoted),
+              BookScopeBar(
+                scope: _scope,
+                onChanged: _setScope,
+                counts: bible.byBook,
+                noun: 'verse',
               ),
+              if (bible.byBook.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Text(
+                    'The bars count verses of the ${bible.translation ?? _s.settings.translation} '
+                    '${phrase.together ? 'that have all the words of' : 'that have'} $quoted.',
+                    style: muted.copyWith(fontSize: 12),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              if (c.elsewhere.isEmpty)
+                _None('No other comment on $inScope has $quoted.')
+              else
+                _ByChapter(state: _s, sentences: c.elsewhere, phrase: phrase),
+              if (c.capped)
+                Text(
+                  'This phrase is in very many comments, so these are from the ones nearest this verse.',
+                  style: muted.copyWith(fontSize: 12),
+                ),
+            ],
+            const SizedBox(height: 8),
+            _Heading(
+              title: 'Earlier in $inScope',
+              rule:
+                  'Verses of the ${bible.translation ?? _s.settings.translation} before this one with '
+                  '$quoted as written.',
             ),
-        if (bible.topics.length > _topicsListed)
-          Text('The first $_topicsListed of ${bible.topics.length} are listed.', style: muted),
-      ],
+            if (bible.earlier.isEmpty)
+              _None('No earlier verse in $inScope has $quoted.')
+            else
+              _EarlierVerses(state: _s, verses: bible.earlier, phrase: phrase),
+            const SizedBox(height: 8),
+            if (_s.db.hasTopics) ...[
+              _Heading(
+                title: 'Topics that cite ${verse.label} · ${bible.topics.length}',
+                rule:
+                    "From Nave's Topical Bible and Torrey's New Topical Textbook, each in the author's "
+                    'own words. Topics with a word of $quoted in their name come first.',
+              ),
+              if (bible.topics.isEmpty)
+                _None('No topic of Nave or Torrey cites ${verse.label}.')
+              else
+                for (final t in bible.topics.take(_topicsListed))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(t.topic.name),
+                    subtitle: Text(
+                      [
+                        BibleDb.topicWorkName(t.topic.work),
+                        if (t.namesPhrase) 'Name has a word of your phrase',
+                        if (t.labels.isNotEmpty) t.labels.first,
+                      ].join(' · '),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TopicScreen(state: _s, topic: t.topic),
+                      ),
+                    ),
+                  ),
+              if (bible.topics.length > _topicsListed)
+                Text(
+                  'The first $_topicsListed of ${bible.topics.length} are listed.',
+                  style: muted,
+                ),
+            ],
+          ],
+        ),
+      ),
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
@@ -499,6 +515,579 @@ List<Widget> _filedUnder(
         },
       ),
   ];
+}
+
+/// "Where this fits": the verse's section, chapter and book, and the books the Treasury and the
+/// cross references tie it to. Each line is read from one source and says nothing of what the verse
+/// is for.
+class _Fits extends StatelessWidget {
+  final AppState state;
+  final Ref verse;
+  final WhereItFits fits;
+  const _Fits({required this.state, required this.verse, required this.fits});
+
+  static String _books(List<(Book, int)> books) {
+    final first = books.take(6).map((b) => '${b.$1.name} ${b.$2}').join(', ');
+    return books.length > 6 ? '$first and ${books.length - 6} more books' : first;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
+    Widget row(String label, Widget child) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(label, style: muted.copyWith(fontWeight: FontWeight.w600)),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    );
+    final section = fits.section;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Heading(
+          title: 'Where this fits',
+          rule:
+              "Read from the BSB's headings, the order of the books, the Treasury of Scripture "
+              "Knowledge and OpenBible's cross references. Berea does not say what the verse is for.",
+        ),
+        if (fits.sectionTitle != null && section != null)
+          row(
+            'Section',
+            InkWell(
+              onTap: () => openPassageInBible(context, state, section),
+              child: Text(
+                '“${fits.sectionTitle}” · ${section.label}',
+                style: TextStyle(color: scheme.primary, fontSize: 14),
+              ),
+            ),
+          ),
+        row(
+          'Chapter',
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '${fits.chapter.label} · chapter ${fits.chapter.chapter} of ${fits.chapters}  ',
+                style: const TextStyle(fontSize: 14),
+              ),
+              if (fits.chapterCommentary)
+                InkWell(
+                  onTap: () => showChapterCommentary(
+                    context,
+                    state,
+                    fits.chapter.book,
+                    fits.chapter.chapter,
+                  ),
+                  child: Text(
+                    'Commentary on ${fits.chapter.label}',
+                    style: TextStyle(color: scheme.primary, fontSize: 14),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        row(
+          'Book',
+          Text(
+            '${verse.book.name} · book ${fits.bookNumber} of 66 · '
+            '${fits.newTestament ? 'New' : 'Old'} Testament',
+            style: const TextStyle(fontSize: 14),
+          ),
+        ),
+        if (fits.treasuryRefs > 0 || fits.crossRefs > 0 || fits.topics != null)
+          row(
+            'Elsewhere',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (fits.treasuryRefs > 0)
+                  Text(
+                    'The Treasury ties this verse to ${countOf(fits.treasuryRefs, 'passage')} in '
+                    '${countOf(fits.treasuryBooks.length, 'book')}: ${_books(fits.treasuryBooks)}.',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                if (fits.crossRefs > 0)
+                  Text(
+                    "OpenBible's cross references from it: ${countOf(fits.crossRefs, 'passage')} "
+                    'in ${countOf(fits.crossBooks.length, 'book')}: ${_books(fits.crossBooks)}.',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                if (fits.topics != null)
+                  Text(
+                    '${countOf(fits.topics!, 'topic')} of Nave and Torrey cite it.',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A line of Nave or Torrey with the stray marks its heading can carry ("OF OUR SOULS", ". Justification")
+/// trimmed from its start; the words are the author's.
+String _heading(String title) => title.replaceFirst(RegExp(r'^[\s.,;:\-]+'), '').trim();
+
+/// The answer card: what Nave and Torrey file the words under, one sentence of each commentary
+/// on the verse, the Treasury's own references under the words, and the writers of the Catena
+/// Aurea on the verse. Every part is a quotation and says the rule that chose it.
+class _AnswerCard extends StatelessWidget {
+  final AppState state;
+  final Ref verse;
+  final ExplainQuery phrase;
+  final ExplainCard card;
+  const _AnswerCard({
+    required this.state,
+    required this.verse,
+    required this.phrase,
+    required this.card,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
+    final quoted = phrase.quoted;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$quoted at ${verse.label}',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Each part is quoted from a work on this device and says the rule that chose it. '
+              'Berea writes none of it.',
+              style: muted.copyWith(fontSize: 12),
+            ),
+            if (card.fits case final fits?) _Fits(state: state, verse: verse, fits: fits),
+            if (card.olderForms.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Also looked for: ${card.olderForms.join(', ')}. The commentaries and the Treasury '
+                'print the older English of the King James Bible, so each of these is read as '
+                '$quoted.',
+                style: muted,
+              ),
+            ],
+            ..._topicPart(context, quoted, muted),
+            ..._commentaryPart(context, quoted, muted),
+            ..._treasuryPart(context, quoted, muted),
+            ..._catenaPart(context, quoted, muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _topicPart(BuildContext context, String quoted, TextStyle muted) {
+    final several = card.topics.any((t) => t.entry.ambiguous);
+    return [
+      _Heading(
+        title: card.guessed
+            ? 'Lines of Nave and Torrey that name this verse'
+            : 'What Nave and Torrey call it',
+        rule: !state.db.hasTopics
+            ? 'Nave and Torrey are an optional download.'
+            : card.guessed
+            ? 'No line is filed under $quoted. These name ${verse.label} and cite the fewest '
+                  'passages in all. That is the only reason they are here: Berea cannot tell which '
+                  'of them, if any, is about your words.'
+            : several
+            ? 'More than one line of Nave and Torrey fits these words, and nothing here can tell '
+                  'which is meant. Each shows the rule that chose it.'
+            : "The line of Nave's Topical Bible or Torrey's New Topical Textbook filed under "
+                  '$quoted, with the verses it cites.',
+      ),
+      if (!state.db.hasTopics)
+        Text(
+          "Nave's and Torrey's topics are an optional download in Settings. With them, the line "
+          'filed under these words is shown here, with the topics that cite this verse.',
+          style: muted,
+        )
+      else if (card.topics.isEmpty)
+        _None('No line of Nave or Torrey is filed under $quoted.')
+      else ...[
+        for (final t in card.topics) _CardTopic(state: state, topic: t, phrase: phrase),
+        if (card.topicsTotal > card.topics.length)
+          Text(
+            card.guessed
+                ? '${card.topicsTotal - card.topics.length} more lines name this verse; the '
+                      'topics list below has them.'
+                : '${card.topicsTotal - card.topics.length} more filed lines are in the lists '
+                      'below.',
+            style: muted,
+          ),
+      ],
+    ];
+  }
+
+  List<Widget> _commentaryPart(BuildContext context, String quoted, TextStyle muted) {
+    if (!card.hasCommentaries) {
+      return [
+        _Heading(title: 'What the commentaries say on ${verse.label}', rule: ''),
+        Text(
+          'No commentaries are installed. They are optional: open Settings and download them '
+          'under Commentaries.',
+          style: muted,
+        ),
+      ];
+    }
+    final silent = [for (final m in card.silent) commentaryModuleById(m)?.title ?? m];
+    return [
+      _Heading(
+        title: 'What the commentaries say on ${verse.label}',
+        rule:
+            'The first sentence of each commentary on this verse with $quoted, whole. A sentence '
+            'with the capitals as you picked them comes first. A sentence that has only words '
+            'the verse has, a list of references and a "Verses 1-5" lead are passed over.',
+      ),
+      if (card.sentences.isEmpty)
+        _None('None of the commentaries installed has a sentence on ${verse.label} with $quoted.')
+      else
+        for (final x in card.sentences) _SentenceTile(state: state, sentence: x, phrase: phrase),
+      if (card.sentences.isNotEmpty && silent.isNotEmpty)
+        Text('No sentence with these words: ${silent.join('; ')}.', style: muted),
+    ];
+  }
+
+  List<Widget> _treasuryPart(BuildContext context, String quoted, TextStyle muted) {
+    if (!card.hasCommentaries) return const [];
+    return [
+      _Heading(
+        title: 'Where else the Bible says it',
+        rule:
+            "The references the Treasury of Scripture Knowledge prints on this verse under the "
+            'same words, or words that hold them or sit inside them. The Treasury is printed '
+            'against the King James text.',
+      ),
+      if (!card.treasuryInstalled)
+        Text(
+          'The Treasury of Scripture Knowledge is in the core commentaries, an optional download '
+          'in Settings.',
+          style: muted,
+        )
+      else if (card.treasury.isEmpty)
+        _None('The Treasury prints no list of references under $quoted on ${verse.label}.')
+      else ...[
+        for (final t in card.treasury) _CardTreasury(state: state, entry: t, phrase: phrase),
+        if (card.treasuryMore > 0)
+          Text(
+            '${card.treasuryMore} more phrases of the Treasury fit; open the Treasury on '
+            '${verse.label} to read them.',
+            style: muted,
+          ),
+      ],
+    ];
+  }
+
+  List<Widget> _catenaPart(BuildContext context, String quoted, TextStyle muted) {
+    if (!card.catena) return const [];
+    return [
+      _Heading(
+        title: 'The early church on ${verse.label}',
+        rule:
+            "The writers Aquinas gathers in the Catena Aurea on this verse. For each, the first "
+            'sentence of theirs with $quoted; a writer with no such sentence is only named.',
+      ),
+      _CardWriters(state: state, writers: card.writers, phrase: phrase),
+    ];
+  }
+}
+
+/// One line of Nave or Torrey with the verses it cites, each in the text of the Bible.
+class _CardTopic extends StatelessWidget {
+  final AppState state;
+  final CardTopic topic;
+  final ExplainQuery phrase;
+  const _CardTopic({required this.state, required this.topic, required this.phrase});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final e = topic.entry;
+    final off = topic.verses.where((v) => v.text != null && !v.hasWords).length;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () {
+              final found = topicById(state.db, e.topicId);
+              if (found != null) {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TopicScreen(state: state, topic: found),
+                  ),
+                );
+              }
+            },
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _heading(e.title),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                      ),
+                      Text(
+                        '${e.source} · ${e.rule} · tap to open the topic',
+                        style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+          ),
+          if (topic.verses.isNotEmpty)
+            _VerseRows(
+              state: state,
+              verses: topic.verses,
+              total: topic.total,
+              phrase: phrase,
+              noWords: 'The ${state.settings.translation} does not have these words here.',
+            ),
+          if (off > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                'Nave and Torrey file verses by theme and sometimes follow the King James wording, so '
+                'a verse may not have the words in the ${state.settings.translation}.',
+                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A phrase of the Treasury with the passages it lists, each in the text of the Bible.
+class _CardTreasury extends StatelessWidget {
+  final AppState state;
+  final CardTreasury entry;
+  final ExplainQuery phrase;
+  const _CardTreasury({required this.state, required this.entry, required this.phrase});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final how = switch (entry.fit) {
+      0 => 'the same words',
+      1 => 'a phrase that holds your words',
+      _ => 'words inside your phrase',
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Under “${entry.phrase}”',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+          ),
+          Text(
+            'Treasury of Scripture Knowledge · printed under $how',
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+          ),
+          _VerseRows(
+            state: state,
+            verses: entry.verses,
+            total: entry.total,
+            phrase: phrase,
+            marked: false,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Passages with their text: the first few, a tap on a label opens the Bible there, and a button
+/// shows the rest of those read.
+class _VerseRows extends StatefulWidget {
+  final AppState state;
+  final List<CardVerse> verses;
+  final int total;
+  final ExplainQuery phrase;
+  final bool marked;
+
+  /// Said under a passage whose text lacks the phrase; null says nothing.
+  final String? noWords;
+  const _VerseRows({
+    required this.state,
+    required this.verses,
+    required this.total,
+    required this.phrase,
+    this.marked = true,
+    this.noWords,
+  });
+
+  @override
+  State<_VerseRows> createState() => _VerseRowsState();
+}
+
+const _cardVersesFirst = 3;
+
+class _VerseRowsState extends State<_VerseRows> {
+  var _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shown = _all ? widget.verses : widget.verses.take(_cardVersesFirst).toList();
+    final unread = widget.total - widget.verses.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final v in shown)
+          InkWell(
+            onTap: () => openPassageInBible(context, widget.state, v.ref),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    v.label,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: scheme.primary),
+                  ),
+                  if (v.text != null)
+                    _Marked(
+                      text: v.text!,
+                      marks: widget.marked ? widget.phrase.exactMarks(v.text!) : const [],
+                      style: scriptureStyle(context).copyWith(fontSize: 15),
+                    ),
+                  if (widget.noWords != null && v.text != null && !v.hasWords)
+                    Text(
+                      widget.noWords!,
+                      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (!_all && widget.verses.length > _cardVersesFirst)
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => setState(() => _all = true),
+            child: Text('Show all ${widget.verses.length} passages'),
+          ),
+        if (_all && unread > 0)
+          Text(
+            '$unread more passages are in the list; open the topic or the commentary to read them.',
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+          ),
+      ],
+    );
+  }
+}
+
+/// The writers of the Catena Aurea on the verse: those with a sentence that has the phrase first,
+/// the others named.
+class _CardWriters extends StatefulWidget {
+  final AppState state;
+  final List<CardWriter> writers;
+  final ExplainQuery phrase;
+  const _CardWriters({required this.state, required this.writers, required this.phrase});
+
+  @override
+  State<_CardWriters> createState() => _CardWritersState();
+}
+
+const _writersFirst = 3;
+
+class _CardWritersState extends State<_CardWriters> {
+  var _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final said = [
+      for (final w in widget.writers)
+        if (w.sentence != null) w,
+    ];
+    final named = [
+      for (final w in widget.writers)
+        if (w.sentence == null) w,
+    ];
+    final shown = _all ? said : said.take(_writersFirst).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final w in shown)
+          InkWell(
+            onTap: () => showCommentary(
+              context,
+              widget.state,
+              w.sentence!.comment,
+              onlyModule: catenaModuleId,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Marked(
+                    text: w.sentence!.text,
+                    marks: w.sentence!.marks,
+                    style: readingStyle(context),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${w.voice.name}${w.voice.date == null ? '' : ', ${w.voice.date}'} · '
+                    'in the Catena Aurea on ${w.sentence!.comment.label} · tap to open it',
+                    style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (!_all && said.length > _writersFirst)
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => setState(() => _all = true),
+            child: Text('Show all ${said.length} writers with these words'),
+          ),
+        if (said.isEmpty)
+          const _None(
+            'No writer of the Catena Aurea on this verse has a sentence with these words.',
+          ),
+        if (named.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Also quoted on this verse: ${named.map((w) => w.voice.name).join(', ')}.',
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _Heading extends StatelessWidget {
@@ -687,6 +1276,7 @@ class _SentenceTile extends StatelessWidget {
             Text(
               '${module?.title ?? x.module} · ${module?.author ?? ''}\n'
               'On ${x.comment.label}${x.exact ? '' : ' · has the words, not the exact phrase'}'
+              '${x.older == null ? '' : ' · printed as \u201c${x.older}\u201d'}'
               ' · tap to open it',
               style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
             ),

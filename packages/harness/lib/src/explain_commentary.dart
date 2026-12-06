@@ -7,6 +7,7 @@ import 'book_scope.dart';
 import 'books.dart';
 import 'commentary.dart';
 import 'explain.dart';
+import 'explain_card.dart';
 import 'ref_parser.dart';
 import 'search_text.dart';
 import 'topic_web.dart';
@@ -87,6 +88,13 @@ class ExplainQuery {
   /// True when the words are in more than one stretch, to be found together.
   bool get together => groups.length > 1;
 
+  /// The phrase in the older English of the King James Bible and the commentaries, from the short
+  /// fixed list in [olderEnglish]: "thy only son" and "thine only son" for "your only son".
+  late final List<String> olderForms = isTooCommon ? const [] : olderFormsOf(groups);
+
+  /// [olderForms] as queries of their own.
+  late final List<ExplainQuery> olderQueries = [for (final f in olderForms) ExplainQuery(f)];
+
   /// The stretches in quotation marks, for a heading: “Paul”, or “high priest” and “Paul”.
   String get quoted {
     final q = [for (final p in phrases) '\u201c$p\u201d'];
@@ -163,7 +171,18 @@ class ExplainSentence {
   /// True when the sentence has the phrase as asked, whole words in order; false when it has only
   /// the phrase's content words, or forms of them.
   final bool exact;
-  const ExplainSentence(this.module, this.comment, this.text, this.marks, {required this.exact});
+
+  /// The older wording of the phrase this sentence has instead ("thine only son" for "your only
+  /// son"), or null when it has the phrase as asked.
+  final String? older;
+  const ExplainSentence(
+    this.module,
+    this.comment,
+    this.text,
+    this.marks, {
+    required this.exact,
+    this.older,
+  });
 }
 
 /// The sentences found, by how near the comment is to the verse.
@@ -191,6 +210,9 @@ const explainNearbyVerses = 3;
 
 /// The longest sentence shown whole; a longer one is cut around the phrase.
 const explainSentenceChars = 420;
+
+/// The same for the answer card, which shows one sentence of each work and shows it whole.
+const explainCardSentenceChars = 700;
 
 final _printedAnnotation = RegExp(r'^\((?:[a-z]|\+\+|[A-Za-z]{1,2})\)\s');
 final _abbreviations = {
@@ -260,11 +282,15 @@ bool _endsInAbbreviation(String before) {
 
 /// [sentence] cut to at most [explainSentenceChars] around its first mark, at spaces, with an
 /// ellipsis where it was cut; the marks follow the cut.
-(String, List<(int, int)>) _fit(String sentence, List<(int, int)> marks) {
-  if (sentence.length <= explainSentenceChars) return (sentence, marks);
+(String, List<(int, int)>) _fit(
+  String sentence,
+  List<(int, int)> marks, [
+  int limit = explainSentenceChars,
+]) {
+  if (sentence.length <= limit) return (sentence, marks);
   final first = marks.isEmpty ? 0 : marks.first.$1;
-  var from = max(0, first - explainSentenceChars ~/ 3);
-  var to = min(sentence.length, from + explainSentenceChars);
+  var from = max(0, first - limit ~/ 3);
+  var to = min(sentence.length, from + limit);
   if (from > 0) {
     final space = sentence.indexOf(' ', from);
     if (space >= 0 && space < first) from = space + 1;
@@ -285,6 +311,10 @@ bool _endsInAbbreviation(String before) {
   );
 }
 
+/// [sentence] cut to at most [limit] characters around its first mark; see [explainSentenceChars].
+(String, List<(int, int)>) fitSentence(String sentence, List<(int, int)> marks, int limit) =>
+    _fit(sentence, marks, limit);
+
 int _order(String module) {
   final i = commentaryModules.indexWhere((m) => m.id == module);
   return i < 0 ? commentaryModules.length : i;
@@ -299,12 +329,23 @@ List<ExplainSentence> _sentencesOf(
   Set<String> seen, {
   required bool partial,
 }) {
+  final older = phrase.olderQueries;
   final byModule = <String, List<ExplainSentence>>{};
   for (final e in entries) {
     final ref = Ref(bookById(e.book), e.chapter, e.verseStart, e.verseEnd);
     for (final sentence in commentarySentences(e.text)) {
       var marks = phrase.exactMarks(sentence);
-      final exact = marks.isNotEmpty;
+      var exact = marks.isNotEmpty;
+      String? olderUsed;
+      if (!exact) {
+        for (final o in older) {
+          marks = o.exactMarks(sentence);
+          if (marks.isEmpty) continue;
+          exact = true;
+          olderUsed = o.text;
+          break;
+        }
+      }
       if (!exact) {
         if (!partial || !phrase.hasAllForms(sentence)) continue;
         marks = phrase.formMarks(sentence);
@@ -313,7 +354,7 @@ List<ExplainSentence> _sentencesOf(
       final (shown, shownMarks) = _fit(sentence, marks);
       byModule
           .putIfAbsent(e.module, () => [])
-          .add(ExplainSentence(e.module, ref, shown, shownMarks, exact: exact));
+          .add(ExplainSentence(e.module, ref, shown, shownMarks, exact: exact, older: olderUsed));
     }
   }
   final modules = byModule.keys.toList()..sort((a, b) => _order(a).compareTo(_order(b)));
@@ -350,13 +391,20 @@ CommentaryExplanation explainInCommentary(
       .where((e) => !onVerse.any((o) => identical(o, e) || _same(o, e)));
   final nearby = _sentencesOf(around, phrase, seen, partial: true);
   final found = library.nearestMatching(phrase.match, near: verse, scope: scope);
+  var capped = found.capped;
+  final candidates = [...found.entries];
+  for (final o in phrase.olderQueries) {
+    final more = library.nearestMatching(o.match, near: verse, scope: scope);
+    capped = capped || more.capped;
+    candidates.addAll(more.entries);
+  }
   final elsewhere = _sentencesOf(
-    found.entries.where((e) => !_covers(e, verse.book.id, verse.chapter, first, last)),
+    candidates.where((e) => !_covers(e, verse.book.id, verse.chapter, first, last)),
     phrase,
     seen,
     partial: false,
   );
-  return CommentaryExplanation(here, nearby, elsewhere, capped: found.capped);
+  return CommentaryExplanation(here, nearby, elsewhere, capped: capped);
 }
 
 bool _same(CommentaryEntry a, CommentaryEntry b) =>
@@ -694,5 +742,8 @@ Set<int>? picksOf(List<VerseWord> words, String phrase) {
 class Explanation {
   final CommentaryExplanation commentary;
   final VerseExplanation bible;
-  const Explanation(this.commentary, this.bible);
+
+  /// The answer card; empty when nothing was read for it.
+  final ExplainCard card;
+  const Explanation(this.commentary, this.bible, [this.card = ExplainCard.empty]);
 }
