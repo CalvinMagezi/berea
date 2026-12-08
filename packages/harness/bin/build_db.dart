@@ -56,13 +56,13 @@ const _greekMorphFile =
     'TEGMC%20-%20Translators%20Expansion%20of%20Greek%20Morphhology%20Codes%20-%20STEPBible.org%20CC%20BY.txt';
 const _greekMorphSha256 = '9e8443fd4759f112253d7a1858c0687a8cf833f4d537e8fda97bfff74ea4c168';
 const _xrefs = 'https://a.openbible.info/data/cross-references.zip';
-const _xrefsSha256 = 'bae14b4b409c00551173115e44c0376611739849a74f3837517a7792ec7141d9';
+const _xrefsSha256 = 'ec8144fd34f09d0f4790f1ea13f38a61d3e9d2ac98852343a9f2647c9781d85f';
 const _web = 'https://ebible.org/Scriptures/engwebp_usfm.zip';
-const _webSha256 = 'a78b49d0faf717d128ff95ed89c237722197eaf70ba4f0c169d708795a43964d';
+const _webSha256 = '97241a139e4ef0f0e8e544b28eb56e2cf2f3ccfdb7f40856851eb333e5065c1a';
 // The BSB in USFM, public domain like bsb.txt, read only for its section headings and parallel
 // passage lines; the verse text still comes from bsb.txt.
 const _bsbUsfm = 'https://ebible.org/Scriptures/engbsb_usfm.zip';
-const _bsbUsfmSha256 = '75ca91d5a5c69ca4cbdeabdb03ea1a458db20cf3966abe15d86df086acf7fbc4';
+const _bsbUsfmSha256 = '6afa872ce853160e8ef3b7c8f7a18fcaf37ee1de97ec1dd1fab272275e860564';
 
 const scrollmapperTranslations = ['KJV'];
 const stepTextFiles = <String, String>{
