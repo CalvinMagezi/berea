@@ -58,7 +58,7 @@ const _greekMorphSha256 = '9e8443fd4759f112253d7a1858c0687a8cf833f4d537e8fda97bf
 const _xrefs = 'https://a.openbible.info/data/cross-references.zip';
 const _xrefsSha256 = 'bae14b4b409c00551173115e44c0376611739849a74f3837517a7792ec7141d9';
 const _web = 'https://ebible.org/Scriptures/engwebp_usfm.zip';
-const _webSha256 = 'a78b49d0faf717d128ff95ed89c237722197eaf70ba4f0c169d708795a43964d';
+const _webSha256 = '97241a139e4ef0f0e8e544b28eb56e2cf2f3ccfdb7f40856851eb333e5065c1a';
 // The BSB in USFM, public domain like bsb.txt, read only for its section headings and parallel
 // passage lines; the verse text still comes from bsb.txt.
 const _bsbUsfm = 'https://ebible.org/Scriptures/engbsb_usfm.zip';
