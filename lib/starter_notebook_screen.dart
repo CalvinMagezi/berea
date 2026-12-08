@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'notebooks_screen.dart';
 import 'notes_screen.dart';
 import 'starter_notebooks.dart';
 import 'theme.dart';
@@ -176,6 +177,204 @@ class StarterSourceHeader extends StatelessWidget {
               label: const Text('Copy link to the full text'),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small outlined tag that marks a notebook as made from a starter notebook.
+class StarterBadge extends StatelessWidget {
+  const StarterBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      decoration: BoxDecoration(
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text('Starter', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+    );
+  }
+}
+
+/// One author's starter notebooks, in the order the file lists them.
+class _AuthorGroup {
+  final List<String> authors;
+  final List<String> years;
+  final String era;
+  final List<StarterNotebook> notebooks = [];
+  _AuthorGroup(this.authors, this.years, this.era);
+}
+
+/// The starter notebooks grouped by who wrote them, so an author's name, dates and era appear
+/// once. A notebook of two writers forms a group of its own.
+List<_AuthorGroup> _byAuthor(List<StarterNotebook> starters) {
+  final groups = <String, _AuthorGroup>{};
+  for (final n in starters) {
+    final authors = n.authors;
+    final group = groups.putIfAbsent(
+      authors.join('|'),
+      () => _AuthorGroup(authors, [
+        for (final a in authors) n.readings.firstWhere((r) => r.author == a).years,
+      ], n.readings.first.era),
+    );
+    group.notebooks.add(n);
+  }
+  return groups.values.toList();
+}
+
+/// Every starter notebook, under its author. A notebook already added says so and opens; the
+/// others can be looked at first or added from the row.
+class StarterCatalogueScreen extends StatefulWidget {
+  final AppState state;
+  final List<StarterNotebook> starters;
+  const StarterCatalogueScreen({super.key, required this.state, required this.starters});
+
+  @override
+  State<StarterCatalogueScreen> createState() => _StarterCatalogueScreenState();
+}
+
+class _StarterCatalogueScreenState extends State<StarterCatalogueScreen> {
+  final _adding = <String>{};
+
+  Future<void> _add(StarterNotebook n) async {
+    setState(() => _adding.add(n.id));
+    try {
+      await addStarterNotebook(widget.state, n);
+    } finally {
+      if (mounted) setState(() => _adding.remove(n.id));
+    }
+  }
+
+  void _look(StarterNotebook n) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => StarterNotebookScreen(state: widget.state, starter: n),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dim = TextStyle(color: scheme.onSurfaceVariant, height: 1.5);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Starter notebooks')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: contentMaxWidth),
+          child: ListenableBuilder(
+            listenable: widget.state.notebooks,
+            builder: (context, _) {
+              final added = addedStarterIds(widget.state);
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                children: [
+                  Text(
+                    'Quoted whole from the named work. Berea adds no words. They work offline '
+                    'and download nothing.',
+                    style: dim,
+                  ),
+                  for (final g in _byAuthor(widget.starters)) ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      g.authors.join(' and '),
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                    ),
+                    for (var i = 0; i < g.authors.length; i++)
+                      Text(
+                        g.authors.length == 1
+                            ? '${g.years[i]} · ${eraName(g.era)}'
+                            : '${g.authors[i]}, ${g.years[i]}',
+                        style: dim,
+                      ),
+                    if (eraNote(g.era).isNotEmpty) Text(eraNote(g.era), style: dim),
+                    for (final n in g.notebooks)
+                      _StarterRowTile(
+                        starter: n,
+                        added: added.contains(n.id),
+                        adding: _adding.contains(n.id),
+                        onLook: () => _look(n),
+                        onAdd: () => _add(n),
+                        onOpen: () {
+                          final made = starterNotebookMade(widget.state, n);
+                          if (made != null) openNotebook(context, widget.state, made.id);
+                        },
+                      ),
+                  ],
+                  const SizedBox(height: 20),
+                  Text(
+                    'Chosen by Berea\'s maintainer, not by CCEL or by the authors. Texts from the '
+                    '${widget.starters.first.readings.first.source}, public domain.',
+                    style: dim,
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StarterRowTile extends StatelessWidget {
+  final StarterNotebook starter;
+  final bool added;
+  final bool adding;
+  final VoidCallback onLook;
+  final VoidCallback onAdd;
+  final VoidCallback onOpen;
+  const _StarterRowTile({
+    required this.starter,
+    required this.added,
+    required this.adding,
+    required this.onLook,
+    required this.onAdd,
+    required this.onOpen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: added ? onOpen : onLook,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(starter.title),
+                    Text(
+                      plural(starter.readings.length, 'reading', 'readings'),
+                      style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (added)
+            OutlinedButton.icon(
+              onPressed: onOpen,
+              icon: const Icon(Icons.check, size: 18),
+              label: const Text('Added'),
+            )
+          else
+            FilledButton.tonal(
+              onPressed: adding ? null : onAdd,
+              child: Text(adding ? 'Adding' : 'Add'),
+            ),
         ],
       ),
     );

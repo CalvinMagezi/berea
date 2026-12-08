@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Notes is easier to scan.** Notebooks are a list with their whole titles, and a notebook made
+  from a starter says "Starter" and what it holds (notes, passages, readings). The sideways row of
+  cut-off cards is gone, and a starter you have added no longer shows a second time. The starter
+  notebooks are one row, "Starter notebooks", that opens a list grouped by author: the author's
+  dates and era are shown once, each notebook says Added or has an Add button, and a tap shows what
+  is in it first. Recent now lists what you wrote (notes, kept words, study pages); readings stay in
+  their notebooks and still turn up when you search Notes.
+
 ## 0.9.8
 
 - **Starter notebooks.** Notes now has a "Starter notebooks" row: seven notebooks that come with

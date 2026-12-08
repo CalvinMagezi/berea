@@ -14,9 +14,6 @@ import 'theme.dart';
 
 /// Recent shows this many entries; older ones are in their notebooks.
 const recentLimit = 50;
-const _cardWidth = 140.0;
-const _cardHeight = 116.0;
-const _cardRadius = 14.0;
 const _refsShown = 2;
 
 /// Notebook [id]'s page, carrying its id so the sidebar can tell which notebook is open.
@@ -179,27 +176,34 @@ class _NotesScreenState extends State<NotesScreen> {
 
   Widget _list(List<Notebook> notebooks, List<Widget> recent) {
     final scheme = Theme.of(context).colorScheme;
+    final infos = {for (final n in notebooks) n.id: _NotebookInfo.of(_s, n)};
     return ListView(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 96),
       children: [
         if (!_searching) ...[
           const _Header('Notebooks'),
-          _NotebookRow(
-            state: _s,
-            notebooks: notebooks,
-            onOpen: (id) => openNotebook(context, _s, id),
-            onNew: _newNotebook,
+          for (final n in notebooks)
+            _NotebookTile(
+              notebook: n,
+              info: infos[n.id]!,
+              written: writtenCount(_s.study, n.id),
+              onTap: () => openNotebook(context, _s, n.id),
+            ),
+          ListTile(
+            leading: const Icon(Icons.add),
+            title: const Text('New notebook'),
+            onTap: _newNotebook,
           ),
+          _StarterRow(state: _s, added: {for (final i in infos.values) ...i.starterIds}),
         ],
-        if (!_searching) _StarterRow(state: _s),
         const _Header('Recent'),
         if (recent.isEmpty)
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
               _filter.isEmpty
-                  ? 'Notes you write, words you keep, study pages and readings appear '
-                        'here. Everything stays on this device.'
+                  ? 'Notes you write, words you keep and study pages appear here. Readings are '
+                        'in their notebooks. Everything stays on this device.'
                   : 'Nothing matches "$_filter".',
               style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5),
             ),
@@ -212,8 +216,8 @@ class _NotesScreenState extends State<NotesScreen> {
   bool _matches(Iterable<String> fields) =>
       _filter.isEmpty || fields.any((f) => f.toLowerCase().contains(_filter));
 
-  /// Notes and study pages by when they changed; readings carry no date of their own, so they
-  /// sort by their notebook's.
+  /// Notes and study pages by when they changed. Readings carry no date of their own and a
+  /// notebook can hold dozens, so they join the list only while searching.
   List<(Object, Widget)> _recent(List<Notebook> notebooks) {
     final byId = {for (final n in notebooks) n.id: n};
     final dated = <(DateTime, Object, Widget)>[
@@ -225,7 +229,7 @@ class _NotesScreenState extends State<NotesScreen> {
           if (_matches([p.ref.label, p.observation, nb.title])) (p.updated, p, _pageTile(p, nb)),
       for (final nb in notebooks)
         for (final r in _s.notebooks.sources(nb.id))
-          if (r.kind != SourceKind.note && _matches([r.title, nb.title]))
+          if (_filter.isNotEmpty && r.kind != SourceKind.note && _matches([r.title, nb.title]))
             (nb.updated, r, _readingTile(r, nb)),
     ]..sort((a, b) => b.$1.compareTo(a.$1));
     return [for (final (_, entry, tile) in dated.take(recentLimit)) (entry, tile)];
@@ -274,52 +278,107 @@ class _NotesScreenState extends State<NotesScreen> {
   );
 }
 
-/// The notebooks as cards in one scrolling row, newest first, then New.
-class _NotebookRow extends StatelessWidget {
-  final AppState state;
-  final List<Notebook> notebooks;
-  final ValueChanged<int> onOpen;
-  final VoidCallback onNew;
-  const _NotebookRow({
-    required this.state,
-    required this.notebooks,
-    required this.onOpen,
-    required this.onNew,
+/// What a notebook's row says about what it holds, read from its sources once.
+class _NotebookInfo {
+  final int passages;
+  final int readings;
+
+  /// The starter notebooks this notebook was made from; empty for a notebook of the reader's own.
+  final Set<String> starterIds;
+  const _NotebookInfo(this.passages, this.readings, this.starterIds);
+
+  factory _NotebookInfo.of(AppState s, Notebook n) {
+    var passages = 0;
+    var readings = 0;
+    final starters = <String>{};
+    for (final r in s.notebooks.sources(n.id)) {
+      if (StarterOrigin.parse(r.origin)?.notebookId case final id?) starters.add(id);
+      switch (r.kind) {
+        case SourceKind.note:
+          break;
+        case SourceKind.passage:
+          passages++;
+        default:
+          readings++;
+      }
+    }
+    return _NotebookInfo(passages, readings, starters);
+  }
+
+  bool get starter => starterIds.isNotEmpty;
+}
+
+/// One notebook in the list: its whole title, wrapped, and what it holds.
+class _NotebookTile extends StatelessWidget {
+  final Notebook notebook;
+  final _NotebookInfo info;
+  final int written;
+  final VoidCallback onTap;
+  const _NotebookTile({
+    required this.notebook,
+    required this.info,
+    required this.written,
+    required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: _cardHeight,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      children: [
-        for (final n in notebooks)
-          _Card(
-            icon: Icons.class_outlined,
-            title: n.title,
-            detail: _counts(n),
-            onTap: () => onOpen(n.id),
-          ),
-        _Card(icon: Icons.add, title: 'New notebook', onTap: onNew),
-      ],
-    ),
-  );
-
-  String _counts(Notebook n) {
-    return [
-      plural(writtenCount(state.study, n.id), 'note', 'notes'),
-      if (n.sourceCount > 0) plural(n.sourceCount, 'reading', 'readings'),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final counts = [
+      plural(written, 'note', 'notes'),
+      if (info.passages > 0) plural(info.passages, 'passage', 'passages'),
+      if (info.readings > 0) plural(info.readings, 'reading', 'readings'),
     ].join(' · ');
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                info.starter ? Icons.local_library_outlined : Icons.class_outlined,
+                size: 22,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(notebook.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (info.starter) const StarterBadge(),
+                      Text(counts, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
   }
 }
 
-/// Notebooks that come with the app: quoted readings from named works, such as Thomas Aquinas on
-/// faith, hope and charity, and early church writers on the Lord's Prayer. Tapping one shows what
-/// is in it and who chose it; adding it makes a notebook of the reader's own.
+/// One row that opens the starter catalogue, and says how many starters are still to add. A
+/// starter that is already a notebook shows in Notebooks, not here.
 class _StarterRow extends StatefulWidget {
   final AppState state;
-  const _StarterRow({required this.state});
+
+  /// Ids of the starter notebooks the reader has already added.
+  final Set<String> added;
+  const _StarterRow({required this.state, required this.added});
 
   @override
   State<_StarterRow> createState() => _StarterRowState();
@@ -334,85 +393,27 @@ class _StarterRowState extends State<_StarterRow> {
     builder: (context, snap) {
       final starters = snap.data;
       if (starters == null || starters.isEmpty) return const SizedBox.shrink();
+      final left = starters.where((n) => !widget.added.contains(n.id)).length;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _Header('Starter notebooks'),
-          SizedBox(
-            height: _cardHeight,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              children: [
-                for (final n in starters)
-                  _Card(
-                    icon: Icons.local_library_outlined,
-                    title: n.title,
-                    detail: '${plural(n.readings.length, 'reading', 'readings')} · ${n.eraLabel}',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => StarterNotebookScreen(state: widget.state, starter: n),
-                      ),
-                    ),
-                  ),
-              ],
+          const Divider(height: 24),
+          ListTile(
+            leading: const Icon(Icons.local_library_outlined),
+            title: const Text('Starter notebooks'),
+            subtitle: Text(left == 0 ? 'All added' : '$left to add'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => StarterCatalogueScreen(state: widget.state, starters: starters),
+              ),
             ),
           ),
         ],
       );
     },
   );
-}
-
-class _Card extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? detail;
-  final VoidCallback onTap;
-  const _Card({required this.icon, required this.title, required this.onTap, this.detail});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(right: 10),
-      child: Material(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(_cardRadius),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(_cardRadius),
-          onTap: onTap,
-          child: SizedBox(
-            width: _cardWidth,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-                  const Spacer(),
-                  Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  if (detail case final d?)
-                    Text(
-                      d,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _Header extends StatelessWidget {

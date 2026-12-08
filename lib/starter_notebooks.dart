@@ -180,6 +180,13 @@ Notebook? starterNotebookMade(AppState s, StarterNotebook starter) {
   return null;
 }
 
+/// The ids of the starter notebooks the reader has already added, found in one pass.
+Set<String> addedStarterIds(AppState s) => {
+  for (final n in s.notebooks.notebooks())
+    for (final r in s.notebooks.sources(n.id))
+      ?StarterOrigin.parse(r.origin)?.notebookId,
+};
+
 /// Makes [starter] a notebook of the reader's own, or opens the one made before: its Bible
 /// passages in the reader's translation, then each reading. Returns the notebook's id. The
 /// reader can add to it, rename it or delete it like any other.

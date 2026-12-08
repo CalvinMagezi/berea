@@ -93,8 +93,18 @@ void main() {
     expect(find.text('NOTE ON A VERSE · NOTES ON VERSES'), findsOneWidget);
     expect(find.text('KEPT WORD · SUNDAY SERMONS'), findsOneWidget);
     expect(find.text('STUDY PAGE · SUNDAY SERMONS'), findsOneWidget);
-    expect(find.text('READING · SUNDAY SERMONS'), findsOneWidget);
+    // A notebook can hold dozens of readings, so Recent keeps to what the reader wrote.
+    expect(find.text('READING · SUNDAY SERMONS'), findsNothing);
     expect(find.text('Write'), findsOneWidget);
+
+    // Searching still finds a reading.
+    await tester.tap(find.byTooltip('Search notes'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'outline');
+    await tester.pumpAndSettle();
+    expect(find.text('READING · SUNDAY SERMONS'), findsOneWidget);
+    await tester.tap(find.byTooltip('Stop searching'));
+    await tester.pumpAndSettle();
 
     // A card opens its notebook.
     await tester.tap(find.text('Sunday sermons'));
@@ -203,10 +213,8 @@ void main() {
     await pump(
       tester,
       Builder(
-        builder: (context) => TextButton(
-          onPressed: () => showNoteEditor(context, s),
-          child: const Text('Write'),
-        ),
+        builder: (context) =>
+            TextButton(onPressed: () => showNoteEditor(context, s), child: const Text('Write')),
       ),
     );
     await tester.tap(find.text('Write'));
@@ -439,11 +447,18 @@ void main() {
     expect(find.text('Interpretation'), findsOneWidget);
     expect(find.text('Open Romans 8:28-30 in the Bible'), findsOneWidget);
 
+    // A reading is not in Recent; searching finds it, and it opens beside the list.
+    await tester.tap(find.byTooltip('Search notes'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'outline');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Outline'));
     await tester.pumpAndSettle();
     expect(find.byType(SourceScreen), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
     expect(find.text('What we suffer.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Stop searching'));
+    await tester.pumpAndSettle();
 
     // Edit opens the editor, and the panel shows what was saved.
     await tester.tap(find.text('Pastor on Romans 8'));
@@ -459,7 +474,11 @@ void main() {
   testWidgets('a wide notebook shows its views beside the chosen entry', (tester) async {
     final nb = s.notebooks.createNotebook('Romans with the youth');
     s.study.addNotebookNote(nb, 'What we suffer.', title: 'Outline for Thursday');
-    await pump(tester, NotebookScreen(state: s, notebookId: nb), size: _mac);
+    await pump(
+      tester,
+      NotebookScreen(state: s, notebookId: nb),
+      size: _mac,
+    );
     expect(find.byType(ListAndDetail), findsOneWidget);
     expect(find.text('Everything'), findsOneWidget);
     expect(find.byType(StudyPacketScreen), findsOneWidget);
@@ -497,9 +516,7 @@ void main() {
     expect(find.byType(NoteEditor), findsOneWidget);
   });
 
-  testWidgets('a passage reading shows its translation and verses', (
-    tester,
-  ) async {
+  testWidgets('a passage reading shows its translation and verses', (tester) async {
     final nb = s.notebooks.createNotebook('Romans with the youth');
     final translation = s.settings.translation;
     final passage = passageSource(s.db, 'Romans 8:18-20', translation)!;
@@ -576,7 +593,11 @@ void main() {
     await tester.runAsync(
       () => s.notebooks.addSource(nb, passageSource(s.db, 'John 3:1-21', 'BSB')!),
     );
-    await pump(tester, StudyPacketScreen(state: s, notebookId: nb), size: const Size(360, 800));
+    await pump(
+      tester,
+      StudyPacketScreen(state: s, notebookId: nb),
+      size: const Size(360, 800),
+    );
     expect(tester.takeException(), isNull, reason: 'no overflow on a narrow phone');
     final work = commentaryModuleById('MHCC')!.title;
     expect(find.text(work), findsOneWidget, reason: 'one row for the work, not one per verse');
