@@ -1,0 +1,293 @@
+{
+ "ref": "Acts 3",
+ "level": 2,
+ "words": 602,
+ "audio_minutes": 4.25,
+ "voice_seconds": 27.8,
+ "voice_load_seconds": 0.3,
+ "realtime_factor": 0.109,
+ "voice_peak_rss_bytes": 1089355776,
+ "voices": {
+  "A": 3,
+  "B": 6
+ },
+ "flow_steps": 5,
+ "opus_bytes": 683033,
+ "moves": [
+  "open",
+  "word-hieros",
+  "topic",
+  "comment-6",
+  "cross-6",
+  "comment-16",
+  "word-proph\u0113t\u0113s",
+  "comment-19",
+  "cross-19",
+  "comment-22",
+  "recall",
+  "close"
+ ],
+ "build_packet_seconds": 0.245696,
+ "dart_peak_rss_bytes": 436862976,
+ "checker_load_seconds": 0.719265,
+ "model": "gemma4:e2b",
+ "model_calls": 4,
+ "model_tokens_in": 646,
+ "model_tokens_out": 228,
+ "model_seconds": 2.000261,
+ "model_loaded_bytes": 7488046066,
+ "checks": {
+  "turns_attempted": 4,
+  "empty_joins": 0,
+  "turns_rejected": 0,
+  "fallback_rate": 0.0,
+  "rejected_by_check": {},
+  "unsupported_before_checks": 0,
+  "unsupported_after_checks": 0,
+  "rejections": []
+ },
+ "scripture": {
+  "verses_checked": 7,
+  "wrong": [],
+  "spoken_form_differs": [],
+  "verbatim_percent": 100.0
+ },
+ "commentary_modules": [
+  "Clarke",
+  "Barnes",
+  "MHCC"
+ ],
+ "repetition": {
+  "shared_4grams_with_level0": 0.722,
+  "shared_4grams_with_other_chapter": 0.084,
+  "authored_shared_4grams_with_other_chapter": 0.226
+ },
+ "turn_durations": [
+  {
+   "turn": 0,
+   "host": "A",
+   "move": "open",
+   "seconds": 3.19,
+   "words": 9
+  },
+  {
+   "turn": 1,
+   "host": "B",
+   "move": "open",
+   "seconds": 7.53,
+   "words": 17
+  },
+  {
+   "turn": 2,
+   "host": "A",
+   "move": "word-hieros",
+   "seconds": 4.09,
+   "words": 13
+  },
+  {
+   "turn": 3,
+   "host": "B",
+   "move": "word-hieros",
+   "seconds": 7.2,
+   "words": 17
+  },
+  {
+   "turn": 4,
+   "host": "A",
+   "move": "topic",
+   "seconds": 2.81,
+   "words": 8
+  },
+  {
+   "turn": 5,
+   "host": "B",
+   "move": "topic",
+   "seconds": 3.07,
+   "words": 7
+  },
+  {
+   "turn": 6,
+   "host": "B",
+   "move": "comment-6",
+   "seconds": 12.58,
+   "words": 33
+  },
+  {
+   "turn": 7,
+   "host": "A",
+   "move": "comment-6",
+   "seconds": 2.81,
+   "words": 8
+  },
+  {
+   "turn": 8,
+   "host": "B",
+   "move": "comment-6",
+   "seconds": 14.42,
+   "words": 41
+  },
+  {
+   "turn": 9,
+   "host": "A",
+   "move": "comment-6",
+   "seconds": 1.26,
+   "words": 2
+  },
+  {
+   "turn": 10,
+   "host": "A",
+   "move": "cross-6",
+   "seconds": 2.98,
+   "words": 8
+  },
+  {
+   "turn": 11,
+   "host": "B",
+   "move": "cross-6",
+   "seconds": 17.74,
+   "words": 50
+  },
+  {
+   "turn": 12,
+   "host": "B",
+   "move": "comment-16",
+   "seconds": 14.88,
+   "words": 44
+  },
+  {
+   "turn": 13,
+   "host": "A",
+   "move": "comment-16",
+   "seconds": 3.33,
+   "words": 9
+  },
+  {
+   "turn": 14,
+   "host": "B",
+   "move": "comment-16",
+   "seconds": 17.1,
+   "words": 47
+  },
+  {
+   "turn": 15,
+   "host": "A",
+   "move": "comment-16",
+   "seconds": 1.24,
+   "words": 2
+  },
+  {
+   "turn": 16,
+   "host": "A",
+   "move": "word-proph\u0113t\u0113s",
+   "seconds": 2.6,
+   "words": 7
+  },
+  {
+   "turn": 17,
+   "host": "B",
+   "move": "word-proph\u0113t\u0113s",
+   "seconds": 7.62,
+   "words": 16
+  },
+  {
+   "turn": 18,
+   "host": "B",
+   "move": "comment-19",
+   "seconds": 7.04,
+   "words": 18
+  },
+  {
+   "turn": 19,
+   "host": "A",
+   "move": "comment-19",
+   "seconds": 2.61,
+   "words": 7
+  },
+  {
+   "turn": 20,
+   "host": "B",
+   "move": "comment-19",
+   "seconds": 17.28,
+   "words": 41
+  },
+  {
+   "turn": 21,
+   "host": "A",
+   "move": "comment-19",
+   "seconds": 1.78,
+   "words": 3
+  },
+  {
+   "turn": 22,
+   "host": "A",
+   "move": "cross-19",
+   "seconds": 2.27,
+   "words": 6
+  },
+  {
+   "turn": 23,
+   "host": "B",
+   "move": "cross-19",
+   "seconds": 13.05,
+   "words": 31
+  },
+  {
+   "turn": 24,
+   "host": "B",
+   "move": "comment-22",
+   "seconds": 11.76,
+   "words": 34
+  },
+  {
+   "turn": 25,
+   "host": "A",
+   "move": "comment-22",
+   "seconds": 3.14,
+   "words": 8
+  },
+  {
+   "turn": 26,
+   "host": "B",
+   "move": "comment-22",
+   "seconds": 15.8,
+   "words": 42
+  },
+  {
+   "turn": 27,
+   "host": "A",
+   "move": "comment-22",
+   "seconds": 2.13,
+   "words": 6
+  },
+  {
+   "turn": 28,
+   "host": "A",
+   "move": "recall",
+   "seconds": 9.15,
+   "words": 30
+  },
+  {
+   "turn": 29,
+   "host": "B",
+   "move": "recall",
+   "seconds": 5.21,
+   "words": 12
+  },
+  {
+   "turn": 30,
+   "host": "A",
+   "move": "close",
+   "seconds": 1.76,
+   "words": 5
+  },
+  {
+   "turn": 31,
+   "host": "B",
+   "move": "close",
+   "seconds": 13.15,
+   "words": 27
+  }
+ ],
+ "median_seconds_per_word": 0.372,
+ "turns_with_odd_pace": []
+}
