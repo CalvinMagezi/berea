@@ -27,54 +27,53 @@ Future<void> showInterlinear(BuildContext context, AppState s, Ref ref) {
         heightFactor: 0.75,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                ref.label,
-                style: TextStyle(fontFamilyFallback: scriptureFontFallback, fontSize: 22),
-              ),
-              Text(
-                ref.book.id < 40 ? 'Hebrew, read right to left' : 'Greek',
-                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-              ),
-              Text(
-                ref.book.id < 40
-                    ? 'Parsing: ETCBC morphology, through STEPBible (CC BY-NC upstream).'
-                    : "Parsing: Tyndale House's morphology, published by STEPBible.",
-                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: words.isEmpty
-                    ? Text(
-                        'No original-language words for this verse.',
-                        style: TextStyle(color: scheme.onSurfaceVariant),
-                      )
-                    : SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (title.isNotEmpty) ...[
-                              Text(
-                                "The psalm's title, in the Hebrew text",
-                                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-                              ),
-                              const SizedBox(height: 6),
-                              _wordWrap(s, title, ref),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Verse 1',
-                                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-                              ),
-                              const SizedBox(height: 6),
+          // The whole sheet scrolls, so a large text size cannot push the words out of it.
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ref.label,
+                  style: TextStyle(fontFamilyFallback: scriptureFontFallback, fontSize: 22),
+                ),
+                Text(
+                  ref.book.id < 40 ? 'Hebrew, read right to left' : 'Greek',
+                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                ),
+                Text(
+                  ref.book.id < 40
+                      ? 'Parsing: ETCBC morphology, through STEPBible (CC BY-NC upstream).'
+                      : "Parsing: Tyndale House's morphology, published by STEPBible.",
+                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                words.isEmpty
+                      ? Text(
+                          'No original-language words for this verse.',
+                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        )
+                      : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (title.isNotEmpty) ...[
+                                Text(
+                                  "The psalm's title, in the Hebrew text",
+                                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                                ),
+                                const SizedBox(height: 6),
+                                _wordWrap(s, title, ref),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Verse 1',
+                                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                                ),
+                                const SizedBox(height: 6),
+                              ],
+                              _wordWrap(s, words, ref),
                             ],
-                            _wordWrap(s, words, ref),
-                          ],
-                        ),
-                      ),
-              ),
-            ],
+                          ),
+              ],
+            ),
           ),
         ),
       );
