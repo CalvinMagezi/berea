@@ -112,7 +112,7 @@ void main() {
     expect(find.byType(NotebookScreen), findsOneWidget);
   });
 
-  testWidgets('a notebook shows Everything, Notes and Readings, with Add and Search', (
+  testWidgets('a notebook is an outline: its title, your notes and readings, with Add and Search', (
     tester,
   ) async {
     final nb = s.notebooks.createNotebook('Romans with the youth');
@@ -125,30 +125,26 @@ void main() {
     );
     await pump(tester, NotebookScreen(state: s, notebookId: nb));
 
-    expect(find.text('1 note · 1 reading'), findsOneWidget);
-    expect(find.text('Everything'), findsOneWidget);
-    expect(find.text('Notes 1'), findsOneWidget);
-    expect(find.text('Readings 1'), findsOneWidget);
+    expect(find.text('Romans with the youth'), findsOneWidget);
+    expect(find.text('YOUR NOTES · 1'), findsOneWidget);
+    expect(find.text('READINGS · 1'), findsOneWidget);
+    expect(find.text('SCRIPTURE · 0'), findsNothing);
+    expect(find.text('Everything'), findsNothing, reason: 'no tab bar to switch between');
+    expect(find.text('1 note · 1 reading'), findsNothing, reason: 'the headings carry the counts');
     expect(find.text('Outline for Thursday'), findsOneWidget);
     expect(find.text('Romans study notes'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
 
-    await tester.tap(find.text('Notes 1'));
-    await tester.pumpAndSettle();
-    expect(find.text('Outline for Thursday'), findsOneWidget);
-    expect(find.text('Romans study notes'), findsNothing);
-
-    await tester.tap(find.text('Readings 1'));
-    await tester.pumpAndSettle();
-    expect(find.text('Outline for Thursday'), findsNothing);
-    expect(find.text('Romans study notes'), findsOneWidget);
-
     // Pins still steer scoped answers: a reading is pinned and shown as always included.
-    await tester.tap(find.byTooltip('Include in every answer'));
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Include in every answer'));
     await tester.pumpAndSettle();
     expect(s.notebooks.pinnedSources(nb), hasLength(1));
     expect(find.textContaining('Always included'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.push_pin));
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stop including in every answer'));
     await tester.pumpAndSettle();
     expect(s.notebooks.pinnedSources(nb), isEmpty);
 
@@ -471,7 +467,7 @@ void main() {
     expect(find.widgetWithText(SelectableText, 'Hope is.'), findsOneWidget);
   });
 
-  testWidgets('a wide notebook shows its views beside the chosen entry', (tester) async {
+  testWidgets('a wide notebook shows its outline beside the chosen entry', (tester) async {
     final nb = s.notebooks.createNotebook('Romans with the youth');
     s.study.addNotebookNote(nb, 'What we suffer.', title: 'Outline for Thursday');
     await pump(
@@ -480,24 +476,19 @@ void main() {
       size: _mac,
     );
     expect(find.byType(ListAndDetail), findsOneWidget);
-    expect(find.text('Everything'), findsOneWidget);
     expect(find.byType(StudyPacketScreen), findsOneWidget);
 
     await tester.tap(find.text('Outline for Thursday'));
     await tester.pumpAndSettle();
     expect(find.byType(NoteEditor), findsNothing);
     expect(find.widgetWithText(SelectableText, 'What we suffer.'), findsOneWidget);
-    expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, 'Outline for Thursday')).selected,
-      isTrue,
+    final card = tester.widget<Material>(
+      find.ancestor(of: find.text('Outline for Thursday'), matching: find.byType(Material)).first,
     );
-
-    await tester.tap(find.text('Readings 0'));
-    await tester.pumpAndSettle();
-    expect(find.byType(StudyPacketScreen), findsOneWidget);
-    await tester.tap(find.text('Everything'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(SelectableText, 'What we suffer.'), findsOneWidget);
+    expect(
+      card.color,
+      Theme.of(tester.element(find.byType(NotebookScreen))).colorScheme.secondaryContainer,
+    );
 
     // A deleted entry leaves the panel.
     s.study.deleteNote(s.study.notebookNotes(nb).single.id);

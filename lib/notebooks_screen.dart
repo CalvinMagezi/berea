@@ -55,7 +55,11 @@ void _say(BuildContext context, String message) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
 /// Asks for a notebook's name; null when cancelled.
-Future<String?> askNotebookName(BuildContext context, {required String title, String initial = ''}) {
+Future<String?> askNotebookName(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+}) {
   final controller = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
@@ -155,11 +159,10 @@ List<NotebookSource> listedReadings(StudyStore study, NotebookStore notebooks, i
 }
 
 /// Every note in every notebook with its notebook, newest first.
-List<(Note, Notebook)> allNotes(StudyStore study, NotebookStore notebooks) =>
-    [
-      for (final nb in notebooks.notebooks())
-        for (final n in study.notebookNotes(nb.id)) (n, nb),
-    ]..sort((a, b) => b.$1.updated.compareTo(a.$1.updated));
+List<(Note, Notebook)> allNotes(StudyStore study, NotebookStore notebooks) => [
+  for (final nb in notebooks.notebooks())
+    for (final n in study.notebookNotes(nb.id)) (n, nb),
+]..sort((a, b) => b.$1.updated.compareTo(a.$1.updated));
 
 const _titleWords = 8;
 
@@ -214,9 +217,7 @@ class LabelledTile extends StatelessWidget {
           Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
         ],
       ),
-      subtitle: detail == null
-          ? null
-          : Text(detail!, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: detail == null ? null : Text(detail!, maxLines: 2, overflow: TextOverflow.ellipsis),
     );
   }
 }
@@ -234,11 +235,15 @@ Future<void> openEntryPage(BuildContext context, AppState s, Object entry) => sw
   Note n => showNoteEditor(context, s, note: n),
   StudyPageRecord p => Navigator.push(
     context,
-    MaterialPageRoute<void>(builder: (_) => StudyPageScreen(state: s, ref: p.ref)),
+    MaterialPageRoute<void>(
+      builder: (_) => StudyPageScreen(state: s, ref: p.ref),
+    ),
   ),
   NotebookSource r => Navigator.push(
     context,
-    MaterialPageRoute<void>(builder: (_) => SourceScreen(store: s.notebooks, source: r)),
+    MaterialPageRoute<void>(
+      builder: (_) => SourceScreen(store: s.notebooks, source: r),
+    ),
   ),
   _ => Future.value(),
 };
@@ -266,12 +271,7 @@ class EntryDetail extends StatelessWidget {
   final AppState state;
   final Object entry;
   final VoidCallback onChanged;
-  const EntryDetail({
-    super.key,
-    required this.state,
-    required this.entry,
-    required this.onChanged,
-  });
+  const EntryDetail({super.key, required this.state, required this.entry, required this.onChanged});
 
   Future<void> _edit(BuildContext context) async {
     await openEntryPage(context, state, entry);
@@ -439,6 +439,29 @@ class _NotebookMenu extends StatelessWidget {
   );
 }
 
+/// A notebook with up to this many readings starts with every part open.
+const _openPartsUpTo = 12;
+
+/// A section heading in a notebook: small capitals and its count.
+class _SectionTitle extends StatelessWidget {
+  final String label;
+  final int count;
+  const _SectionTitle(this.label, this.count);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+    child: Text(
+      '${label.toUpperCase()} · $count',
+      style: TextStyle(
+        fontSize: 12,
+        letterSpacing: 1.2,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    ),
+  );
+}
+
 class _EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -468,8 +491,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-enum _View { everything, notes, readings }
-
 /// The Add sheet's choice for writing a note; its other choices are reading kinds.
 const _writeNote = 'note';
 
@@ -485,7 +506,8 @@ class NotebookScreen extends StatefulWidget {
 }
 
 class _NotebookScreenState extends State<NotebookScreen> {
-  var _view = _View.everything;
+  /// Reading groups the reader opened or folded away from how they start; see [_partOpen].
+  final _toggled = <String>{};
 
   /// The entry shown beside the list on a wide screen.
   (Type, int)? _selected;
@@ -510,10 +532,8 @@ class _NotebookScreenState extends State<NotebookScreen> {
       final pages = _s.study.studyPages(notebookId: notebookId);
       final readings = listedReadings(_s.study, store, notebookId);
       final pending = store.pendingFor(notebookId);
-      final written = notes.length + pages.length;
       return Scaffold(
         appBar: AppBar(
-          title: Text(notebook.title),
           actions: [
             IconButton(
               tooltip: 'Synthesize',
@@ -536,7 +556,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         body: LayoutBuilder(
           builder: (context, c) {
             _wide = c.maxWidth >= notesWideBreakpoint;
-            final list = _views(context, notes, pages, readings, pending, written);
+            final list = _outline(context, notebook, notes, pages, readings, pending);
             if (!_wide) {
               return Center(
                 child: ConstrainedBox(
@@ -545,10 +565,10 @@ class _NotebookScreenState extends State<NotebookScreen> {
                 ),
               );
             }
-            // Only what the current view lists; a hidden entry leaves the panel.
             final chosen = [
-              if (_view != _View.readings) ...[...notes, ...pages],
-              if (_view != _View.notes) ...readings,
+              ...notes,
+              ...pages,
+              ...readings,
             ].where((e) => entryKey(e) == _selected).firstOrNull;
             return ListAndDetail(
               list: list,
@@ -562,47 +582,86 @@ class _NotebookScreenState extends State<NotebookScreen> {
     },
   );
 
-  /// The counts, the Everything, Notes and Readings views, and the list under them.
-  Widget _views(
+  /// The notebook as an outline: its whole title, then Scripture, Your notes and Readings, each
+  /// with its count in the heading. Readings from a starter notebook sit under their author, work
+  /// and part, so that each is named once.
+  Widget _outline(
     BuildContext context,
+    Notebook notebook,
     List<Note> notes,
     List<StudyPageRecord> pages,
     List<NotebookSource> readings,
     List<PendingSource> pending,
-    int written,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        child: Text(
-          '${plural(written, 'note', 'notes')} · '
-          '${plural(readings.length, 'reading', 'readings')}',
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<_View>(
-            showSelectedIcon: false,
-            segments: [
-              const ButtonSegment(value: _View.everything, label: Text('Everything')),
-              ButtonSegment(value: _View.notes, label: Text('Notes $written')),
-              ButtonSegment(
-                value: _View.readings,
-                label: Text('Readings ${readings.length}'),
-              ),
-            ],
-            selected: {_view},
-            onSelectionChanged: (v) => setState(() => _view = v.single),
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final scripture = [
+      for (final r in readings)
+        if (r.kind == SourceKind.passage) r,
+    ];
+    final reading = [
+      for (final r in readings)
+        if (r.kind != SourceKind.passage) r,
+    ];
+    final written = [
+      for (final n in notes) (n.updated, _noteCard(context, n)),
+      for (final p in pages) (p.updated, _pageCard(context, p)),
+    ]..sort((a, b) => b.$1.compareTo(a.$1));
+    final starter = readings.any((r) => StarterOrigin.parse(r.origin) != null);
+    final title = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            notebook.title,
+            style: TextStyle(fontFamilyFallback: scriptureFontFallback, fontSize: 24, height: 1.25),
           ),
-        ),
+          if (starter) const Padding(padding: EdgeInsets.only(top: 6), child: StarterBadge()),
+        ],
       ),
-      Expanded(child: _list(context, notes, pages, readings, pending)),
-    ],
-  );
+    );
+    if (written.isEmpty && readings.isEmpty && pending.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+        children: [
+          title,
+          const _EmptyState(
+            icon: Icons.library_add_outlined,
+            title: 'Nothing here yet',
+            body:
+                'Write a note, or bring in a reading: a Bible passage, commentary on it, '
+                'pasted text, a PDF or an EPUB book. Everything stays on this device.',
+          ),
+        ],
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+      children: [
+        title,
+        if (scripture.isNotEmpty) ...[
+          _SectionTitle('Scripture', scripture.length),
+          for (final r in scripture) _scriptureRow(context, r),
+        ],
+        _SectionTitle('Your notes', written.length),
+        if (written.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Text(
+              'None yet. Add one with Add.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          )
+        else
+          for (final (_, card) in written) card,
+        if (reading.isNotEmpty || pending.isNotEmpty) ...[
+          _SectionTitle('Readings', reading.length),
+          ..._readingGroups(context, reading),
+          for (final p in pending) _pendingTile(p),
+        ],
+      ],
+    );
+  }
 
   Widget _bottomBar(BuildContext context) => SafeArea(
     child: Padding(
@@ -638,52 +697,80 @@ class _NotebookScreenState extends State<NotebookScreen> {
     ),
   );
 
-  Widget _list(
-    BuildContext context,
-    List<Note> notes,
-    List<StudyPageRecord> pages,
-    List<NotebookSource> readings,
-    List<PendingSource> pending,
-  ) {
-    final showWritten = _view != _View.readings;
-    final showReadings = _view != _View.notes;
-    final written = [
-      if (showWritten) ...[
-        for (final n in notes) (n.updated, _noteTile(context, n)),
-        for (final p in pages) (p.updated, _pageTile(context, p)),
-      ],
-    ]..sort((a, b) => b.$1.compareTo(a.$1));
-    final tiles = [
-      for (final (_, tile) in written) tile,
-      if (showReadings) ...[
-        for (final r in readings) _readingTile(context, r),
-        for (final p in pending) _pendingTile(p),
-      ],
-    ];
-    if (tiles.isEmpty) {
-      return _EmptyState(
-        icon: Icons.library_add_outlined,
-        title: switch (_view) {
-          _View.readings => 'No readings yet',
-          _View.notes => 'No notes yet',
-          _View.everything => 'Nothing here yet',
-        },
-        body:
-            'Write a note, or bring in a reading: a Bible passage, commentary on it, pasted '
-            'text, a PDF or an EPUB book. Everything stays on this device.',
-      );
-    }
-    return ListView(padding: const EdgeInsets.fromLTRB(8, 8, 8, 24), children: tiles);
-  }
-
   /// A wide screen shows the entry beside the list; otherwise it opens on its own.
-  void _open(BuildContext context, Object entry) => _wide
-      ? setState(() => _selected = entryKey(entry))
-      : openEntryPage(context, _s, entry);
+  void _open(BuildContext context, Object entry) =>
+      _wide ? setState(() => _selected = entryKey(entry)) : openEntryPage(context, _s, entry);
 
   bool _isSelected(Object entry) => _wide && entryKey(entry) == _selected;
 
-  Widget _noteTile(BuildContext context, Note n) => LabelledTile(
+  /// A note, kept word or study page: a filled card, the one shape that is the reader's own.
+  Widget _card(
+    BuildContext context, {
+    required String label,
+    required String title,
+    String? detail,
+    Widget? trailing,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Material(
+        color: selected ? scheme.secondaryContainer : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.edit_outlined, size: 14, color: scheme.primary),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              label.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: _kindLabelSize,
+                                letterSpacing: 1,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      if (detail != null)
+                        Text(
+                          detail,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                        ),
+                    ],
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _noteCard(BuildContext context, Note n) => _card(
+    context,
     label: noteKind(n),
     title: noteHeading(n),
     detail: n.text.isEmpty ? null : n.text,
@@ -691,7 +778,8 @@ class _NotebookScreenState extends State<NotebookScreen> {
     onTap: () => _open(context, n),
   );
 
-  Widget _pageTile(BuildContext context, StudyPageRecord p) => LabelledTile(
+  Widget _pageCard(BuildContext context, StudyPageRecord p) => _card(
+    context,
     label: 'Study page',
     title: p.ref.label,
     detail: p.observation.isEmpty ? 'Observation, interpretation, application' : p.observation,
@@ -734,35 +822,264 @@ class _NotebookScreenState extends State<NotebookScreen> {
     return plural(r.chunkCount, 'section', 'sections');
   }
 
-  Widget _readingTile(BuildContext context, NotebookSource r) => LabelledTile(
-    label: 'Reading · ${readingKindLabel(r)}',
-    title: _passage(r)?.$1.label ?? r.title,
-    detail: [_readingDetail(r), if (r.pinned) 'Always included'].join(' · '),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: r.pinned ? 'Always included. Tap to stop' : 'Include in every answer',
-          icon: Icon(r.pinned ? Icons.push_pin : Icons.push_pin_outlined),
-          onPressed: () => store.setPinned(r.id, !r.pinned),
+  /// The menu on a reading: keep it in every answer, or remove it.
+  Widget _readingMenu(BuildContext context, NotebookSource r) => PopupMenuButton<String>(
+    tooltip: 'More',
+    onSelected: (choice) async {
+      if (choice == 'pin') {
+        store.setPinned(r.id, !r.pinned);
+        return;
+      }
+      final ok = await confirmAction(
+        context,
+        'Remove ${r.title}?',
+        'It will be removed from this notebook. This cannot be undone.',
+        'Remove',
+      );
+      if (ok) store.removeSource(r.id);
+    },
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: 'pin',
+        child: Text(r.pinned ? 'Stop including in every answer' : 'Include in every answer'),
+      ),
+      const PopupMenuItem(value: 'remove', child: Text('Remove reading')),
+    ],
+  );
+
+  /// A row's edge: highlighted when it is the entry shown beside the list.
+  Widget _rowShell(BuildContext context, NotebookSource r, {required Widget child}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: _isSelected(r) ? scheme.surfaceContainerHighest : Colors.transparent,
+      child: InkWell(onTap: () => _open(context, r), child: child),
+    );
+  }
+
+  /// A Bible passage: a rule beside its reference, set apart from notes and readings.
+  Widget _scriptureRow(BuildContext context, NotebookSource r) {
+    final scheme = Theme.of(context).colorScheme;
+    return _rowShell(
+      context,
+      r,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+        padding: const EdgeInsets.only(left: 12),
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(color: scheme.primary, width: _citedMarkWidth),
+          ),
         ),
-        IconButton(
-          tooltip: 'Remove reading',
-          icon: const Icon(Icons.delete_outline),
-          onPressed: () async {
-            final ok = await confirmAction(
-              context,
-              'Remove ${r.title}?',
-              'It will be removed from this notebook. This cannot be undone.',
-              'Remove',
-            );
-            if (ok) store.removeSource(r.id);
-          },
+        child: Row(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _passage(r)?.$1.label ?? r.title,
+                      style: TextStyle(fontFamilyFallback: scriptureFontFallback, fontSize: 17),
+                    ),
+                    Text(
+                      [_readingDetail(r), if (r.pinned) 'Always included'].join(' · '),
+                      style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _readingMenu(context, r),
+          ],
         ),
-      ],
+      ),
+    );
+  }
+
+  /// A reading that is not from a starter notebook: its kind's icon, its title, where it is from.
+  Widget _plainRow(BuildContext context, NotebookSource r) {
+    final scheme = Theme.of(context).colorScheme;
+    return _rowShell(
+      context,
+      r,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 0, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(kindIcon(r.kind), size: 20, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(r.title, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  Text(
+                    [_readingDetail(r), if (r.pinned) 'Always included'].join(' · '),
+                    style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            _readingMenu(context, r),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A part of a work starts open in a small notebook and folded in a large one.
+  bool _partOpen(String key, int total) => (total <= _openPartsUpTo) != _toggled.contains(key);
+
+  /// Readings from starter notebooks under their author, work and part; the rest as they are.
+  List<Widget> _readingGroups(BuildContext context, List<NotebookSource> readings) {
+    final scheme = Theme.of(context).colorScheme;
+    final plain = <Widget>[];
+    final groups = <String, List<(NotebookSource, StarterOrigin, ReadingPlace)>>{};
+    for (final r in readings) {
+      final o = StarterOrigin.parse(r.origin);
+      if (o == null) {
+        plain.add(_plainRow(context, r));
+        continue;
+      }
+      final place = readingPlace(r.title, o.section);
+      groups.putIfAbsent('${o.author}|${place.work}', () => []).add((r, o, place));
+    }
+    final out = <Widget>[...plain];
+    String? lastAuthor;
+    for (final MapEntry(key: groupKey, value: items) in groups.entries) {
+      final (_, origin, first) = items.first;
+      if (origin.author != lastAuthor) {
+        out.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 4, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    origin.author,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'About ${origin.author} and this text',
+                  icon: Icon(Icons.info_outline, color: scheme.onSurfaceVariant),
+                  onPressed: () => _aboutAuthor(context, origin),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      lastAuthor = origin.author;
+      out.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+          child: Text(
+            '${first.work} · ${eraName(origin.era)}',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+        ),
+      );
+      final parts = <String, List<(NotebookSource, StarterOrigin, ReadingPlace)>>{};
+      for (final item in items) {
+        parts.putIfAbsent(item.$3.part, () => []).add(item);
+      }
+      for (final MapEntry(key: part, value: rows) in parts.entries) {
+        final key = '$groupKey|$part';
+        final open = part.isEmpty || _partOpen(key, readings.length);
+        if (part.isNotEmpty) {
+          out.add(
+            InkWell(
+              onTap: () => setState(() => _toggled.contains(key) ? _toggled.remove(key) : _toggled.add(key)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        part,
+                        style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                    Icon(
+                      open ? Icons.expand_less : Icons.expand_more,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        if (open) out.addAll([for (final (r, _, place) in rows) _starterRow(context, r, place)]);
+      }
+      if (parts.length == 1 && parts.keys.single.isEmpty) out.add(const SizedBox(height: 4));
+    }
+    return out;
+  }
+
+  /// One starter reading under its group: the source's own locator and question or heading.
+  Widget _starterRow(BuildContext context, NotebookSource r, ReadingPlace place) {
+    final scheme = Theme.of(context).colorScheme;
+    return _rowShell(
+      context,
+      r,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 6, 0, 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: place.locator,
+                      style: TextStyle(fontWeight: FontWeight.w600, color: scheme.primary),
+                    ),
+                    if (place.heading.isNotEmpty) TextSpan(text: '  ${place.heading}'),
+                    if (r.pinned)
+                      TextSpan(
+                        text: '  Always included',
+                        style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            _readingMenu(context, r),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Who wrote a starter text, when, and where the text is from: once, not on every reading.
+  Future<void> _aboutAuthor(BuildContext context, StarterOrigin o) => showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(o.author),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${o.years}. ${eraNote(o.era)}'),
+            const SizedBox(height: 8),
+            Text('Translation: ${o.translation}.'),
+            const SizedBox(height: 8),
+            const Text(
+              'Text from the Christian Classics Ethereal Library (ccel.org), public domain.',
+            ),
+          ],
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
     ),
-    selected: _isSelected(r),
-    onTap: () => _open(context, r),
   );
 
   Widget _pendingTile(PendingSource p) => ListTile(
@@ -972,7 +1289,6 @@ class _NotebookScreenState extends State<NotebookScreen> {
     file.deleteSync();
   }
 }
-
 
 class _NotePicker extends StatefulWidget {
   final List<Note> notes;
