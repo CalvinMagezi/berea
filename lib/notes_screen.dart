@@ -138,7 +138,7 @@ class _NotesScreenState extends State<NotesScreen> {
         label: const Text('Write'),
       ),
       body: ListenableBuilder(
-        listenable: _s.notebooks,
+        listenable: Listenable.merge([_s.notebooks, ?_s.notebooks.progress]),
         builder: (context, _) => LayoutBuilder(
           builder: (context, c) {
             _wide = c.maxWidth >= notesWideBreakpoint;
@@ -181,6 +181,7 @@ class _NotesScreenState extends State<NotesScreen> {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 96),
       children: [
         if (!_searching) ...[
+          ?_continueReading(),
           const _Header('Notebooks'),
           for (final n in notebooks)
             _NotebookTile(
@@ -209,6 +210,69 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           ),
         ...recent,
+      ],
+    );
+  }
+
+  /// The reading opened last and not finished, under its work and part, with how far down the
+  /// reader got. Null when there is none.
+  Widget? _continueReading() {
+    final progress = _s.notebooks.progress;
+    final r = progress?.continueReading(_s.notebooks.source);
+    final origin = r == null ? null : StarterOrigin.parse(r.origin);
+    if (progress == null || r == null || origin == null) return null;
+    final place = readingPlace(r.title, origin.section);
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Header('Continue reading'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Material(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => openEntryPage(context, _s, r),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        origin.author,
+                        place.work,
+                        if (place.part.isNotEmpty) place.part,
+                      ].join(' · '),
+                      style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 2),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: place.locator,
+                            style: TextStyle(fontWeight: FontWeight.w600, color: scheme.primary),
+                          ),
+                          if (place.heading.isNotEmpty) TextSpan(text: '  ${place.heading}'),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    LinearProgressIndicator(
+                      value: progress.of(r)?.fraction ?? 0,
+                      minHeight: 3,
+                      semanticsLabel: 'How far you have read',
+                      backgroundColor: scheme.outlineVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -285,14 +349,30 @@ class _NotebookInfo {
 
   /// The starter notebooks this notebook was made from; empty for a notebook of the reader's own.
   final Set<String> starterIds;
-  const _NotebookInfo(this.passages, this.readings, this.starterIds);
+
+  /// How many of its starter readings the reader has finished, and how many there are.
+  final int read;
+  final int starterReadings;
+  const _NotebookInfo(
+    this.passages,
+    this.readings,
+    this.starterIds, {
+    this.read = 0,
+    this.starterReadings = 0,
+  });
 
   factory _NotebookInfo.of(AppState s, Notebook n) {
     var passages = 0;
     var readings = 0;
+    var read = 0;
+    var starterReadings = 0;
     final starters = <String>{};
     for (final r in s.notebooks.sources(n.id)) {
-      if (StarterOrigin.parse(r.origin)?.notebookId case final id?) starters.add(id);
+      if (StarterOrigin.parse(r.origin)?.notebookId case final id?) {
+        starters.add(id);
+        starterReadings++;
+        if (s.notebooks.progress?.finished(r) ?? false) read++;
+      }
       switch (r.kind) {
         case SourceKind.note:
           break;
@@ -302,7 +382,13 @@ class _NotebookInfo {
           readings++;
       }
     }
-    return _NotebookInfo(passages, readings, starters);
+    return _NotebookInfo(
+      passages,
+      readings,
+      starters,
+      read: read,
+      starterReadings: starterReadings,
+    );
   }
 
   bool get starter => starterIds.isNotEmpty;
@@ -328,6 +414,7 @@ class _NotebookTile extends StatelessWidget {
       plural(written, 'note', 'notes'),
       if (info.passages > 0) plural(info.passages, 'passage', 'passages'),
       if (info.readings > 0) plural(info.readings, 'reading', 'readings'),
+      if (info.read > 0) '${info.read} of ${info.starterReadings} read',
     ].join(' · ');
     return InkWell(
       onTap: onTap,

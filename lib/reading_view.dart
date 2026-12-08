@@ -119,6 +119,21 @@ class _StructuredReadingState extends State<StructuredReading> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    // After the first frame, so that listeners of the progress do not rebuild during this build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final progress = widget.store.progress;
+      final mark = progress?.of(widget.source);
+      progress?.opened(widget.source);
+      if (!_scroll.hasClients) return;
+      final max = _scroll.position.maxScrollExtent;
+      if (max <= 0) {
+        // Nothing to scroll: the whole reading is on the screen.
+        progress?.reached(widget.source, 1);
+      } else if (mark != null && !mark.finished && mark.fraction > 0.02) {
+        _scroll.jumpTo(max * mark.fraction);
+      }
+    });
   }
 
   @override
@@ -137,6 +152,7 @@ class _StructuredReadingState extends State<StructuredReading> {
     if (!_scroll.hasClients) return;
     final max = _scroll.position.maxScrollExtent;
     _progress.value = max <= 0 ? 0 : (_scroll.position.pixels / max).clamp(0, 1);
+    if (max > 0) widget.store.progress?.reached(widget.source, _progress.value);
     final bar = _barKey.currentContext?.findRenderObject();
     if (bar is! RenderBox || !bar.attached) return;
     final edge = bar.localToGlobal(Offset(0, bar.size.height)).dy;
