@@ -38,6 +38,13 @@ const _pillHeight = 32.0;
 const _labelGap = 4.0;
 const _labelBottom = 8.0;
 const _labelSize = 12.0;
+
+/// The place labels grow with the reader's text size, but only to here: five labels share the width
+/// of a phone, and past this a word such as "Prayer" no longer fits its fifth.
+const _labelMaxScale = 1.5;
+
+/// A label line is taller than its font by about this much, so the bar grows by that much more.
+const _labelGrowth = 1.4;
 const _sidebarRow = 40.0;
 
 /// Sidebar rows keep a full touch target where a finger, not a pointer, taps them.
@@ -253,8 +260,11 @@ class _PlaceBar extends StatelessWidget {
     if (MediaQuery.viewInsetsOf(context).bottom > 0) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return SizedBox(
-      height: _raise + _barHeight + bottom,
+    // The bar is as tall as its label needs, so a larger text size grows the bar and not past it.
+    final labelScaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _labelMaxScale);
+    final grow = (labelScaler.scale(_labelSize) - _labelSize) * _labelGrowth;
+    final bar = SizedBox(
+      height: _raise + _barHeight + grow + bottom,
       child: Stack(
         children: [
           Positioned.fill(
@@ -283,6 +293,7 @@ class _PlaceBar extends StatelessWidget {
         ],
       ),
     );
+    return MediaQuery.withClampedTextScaling(maxScaleFactor: _labelMaxScale, child: bar);
   }
 }
 
