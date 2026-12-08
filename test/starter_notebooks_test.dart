@@ -168,12 +168,50 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: bereaTheme(Brightness.light), home: home));
   }
 
-  testWidgets('Notes offers the starter notebooks and a card opens what is in it', (tester) async {
+  Future<void> pumpScaled(WidgetTester tester, Widget home, double scale) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: bereaTheme(Brightness.light),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: home,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Notes offers one Starter notebooks row, and it opens the catalogue', (tester) async {
     await pump(tester, NotesScreen(state: s));
     await tester.pumpAndSettle();
-    expect(find.text('STARTER NOTEBOOKS'), findsOneWidget);
-    expect(find.text('Hope (Aquinas)'), findsOneWidget);
+    expect(find.text('Starter notebooks'), findsOneWidget);
+    expect(find.text('${shipped().length} to add'), findsOneWidget);
+    expect(
+      find.text('Hope (Aquinas)'),
+      findsNothing,
+      reason: 'the catalogue lists them, not Notes',
+    );
 
+    await tester.tap(find.text('Starter notebooks'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StarterCatalogueScreen), findsOneWidget);
+    // An author's name, dates and era come once, over all of that author's notebooks.
+    expect(find.text('Thomas Aquinas'), findsOneWidget);
+    expect(find.textContaining('not one of the early Fathers'), findsOneWidget);
+    expect(find.text('Hope (Aquinas)'), findsOneWidget);
+    expect(find.text('Add'), findsNWidgets(shipped().length));
+    expect(find.textContaining('Chosen by Berea'), findsOneWidget);
+  });
+
+  testWidgets('a row opens what is in the notebook, without adding it', (tester) async {
+    await pump(tester, NotesScreen(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Starter notebooks'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Hope (Aquinas)'));
     await tester.pumpAndSettle();
     expect(find.byType(StarterNotebookScreen), findsOneWidget);
@@ -184,10 +222,72 @@ void main() {
     expect(s.notebooks.notebooks(), isEmpty, reason: 'looking adds nothing');
   });
 
+  testWidgets('an added starter shows once, as a notebook tagged Starter', (tester) async {
+    final hope = shipped().firstWhere((n) => n.id == 'aquinas-hope');
+    await tester.runAsync(() async {
+      await addStarterNotebook(s, hope);
+      for (var i = 0; i < 200 && s.notebooks.pending.isNotEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    await pump(tester, NotesScreen(state: s));
+    await tester.pumpAndSettle();
+    expect(find.text('Hope (Aquinas)'), findsOneWidget, reason: 'in Notebooks, not twice');
+    expect(find.text('Starter'), findsOneWidget);
+    expect(find.text('${shipped().length - 1} to add'), findsOneWidget);
+    expect(find.textContaining('7 readings'), findsOneWidget);
+
+    await tester.tap(find.text('Starter notebooks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Added'), findsOneWidget);
+    expect(find.text('Add'), findsNWidgets(shipped().length - 1));
+  });
+
+  testWidgets('Add on a row adds the notebook and the row says Added', (tester) async {
+    await pump(tester, StarterCatalogueScreen(state: s, starters: shipped()));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Add').first);
+      for (var i = 0; i < 100 && s.notebooks.notebooks().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      for (var i = 0; i < 200 && s.notebooks.pending.isNotEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(s.notebooks.notebooks(), hasLength(1));
+    expect(find.text('Added'), findsOneWidget);
+  });
+
+  for (final scale in [1.0, 1.75]) {
+    testWidgets('Notes and the catalogue lay out at 360 wide, text ${scale * 100}%', (
+      tester,
+    ) async {
+      final hope = shipped().firstWhere((n) => n.id == 'aquinas-hope');
+      await tester.runAsync(() async {
+        await addStarterNotebook(s, hope);
+        for (var i = 0; i < 200 && s.notebooks.pending.isNotEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      });
+      await pumpScaled(tester, NotesScreen(state: s), scale);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await pumpScaled(tester, StarterCatalogueScreen(state: s, starters: shipped()), scale);
+      expect(tester.takeException(), isNull);
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('adding opens the new notebook, and its reading starts with who wrote it', (
     tester,
   ) async {
     await pump(tester, NotesScreen(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Starter notebooks'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hope (Aquinas)'));
     await tester.pumpAndSettle();
