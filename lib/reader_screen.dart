@@ -50,6 +50,7 @@ const _tipCardGap = 8.0;
 
 /// The most of the reader's height today's card takes before it scrolls.
 const _todayMaxShare = 0.6;
+const _legendMaxShare = 0.15;
 const _toolbarTop = 8.0;
 const _toolbarInset = 8.0;
 
@@ -571,10 +572,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
                           ),
                         ),
                       ),
-                      _MarksLegend(
-                        marks: marks.values,
-                        red: showRed,
-                        supplied: showSupplied,
+                      // Capped like the card above it: at large text the legend is several lines
+                      // and must not push the chapter off a small screen.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: body.maxHeight * _legendMaxShare),
+                        child: SingleChildScrollView(
+                          child: _MarksLegend(
+                            marks: marks.values,
+                            red: showRed,
+                            supplied: showSupplied,
+                          ),
+                        ),
                       ),
                       Expanded(
                         child: verses.isEmpty
