@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.9.9
 
 - **Large text fits everywhere.** At the largest text size (175%) on a small phone, the bar of
   places along the foot, the notebook cards in Notes, Previous and Next under a chapter, and the
