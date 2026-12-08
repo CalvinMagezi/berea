@@ -1,6 +1,7 @@
 name: berea
 description: "An offline Bible reader and study tool. Scripture first."
 publish_to: 'none'
+# 0.9.9 was cut again after the text size fix (#116): the first run failed in its tests.
 version: 0.9.9+909
 
 environment:
