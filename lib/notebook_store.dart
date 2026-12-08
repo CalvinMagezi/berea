@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'pdf_text.dart';
+import 'reading_progress.dart';
 import 'study_store.dart';
 
 export 'package:berea_harness/berea_harness.dart' show SourceKind, notebookSchema;
@@ -248,6 +249,10 @@ class NotebookStore extends ChangeNotifier {
 
   /// Completes when the reading isolate has really exited; tests replace it.
   final Future<void> Function() idle;
+
+  /// How far the reader got in each starter reading, kept on this device. Null where nothing
+  /// keeps it, as in tests of the store alone.
+  ReadingProgress? progress;
 
   NotebookStore(this.db, {this.ingest = ingestInBackground, this.idle = ingestIdle});
 

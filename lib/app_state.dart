@@ -21,6 +21,7 @@ import 'backup.dart';
 import 'commentary_packs.dart';
 import 'data_guard.dart';
 import 'notebook_store.dart';
+import 'reading_progress.dart';
 import 'pinned_download.dart';
 import 'reminder_platform.dart';
 import 'plans.dart';
@@ -148,7 +149,7 @@ class AppState extends ChangeNotifier {
   late final StudyStore study;
 
   /// Notebooks share study.sqlite, so they are backed up and restored with the notes.
-  late final NotebookStore notebooks = NotebookStore(study.db);
+  late final NotebookStore notebooks = NotebookStore(study.db)..progress = ReadingProgress(prefs);
 
   /// Prayers share study.sqlite, so they are backed up and restored with the notes.
   late final PrayerStore prayers = PrayerStore(study.db);

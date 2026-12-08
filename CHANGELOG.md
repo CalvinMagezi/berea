@@ -7,6 +7,11 @@
   Hebrew and Greek sheet used to run out of room. The bar and the cards now grow with the text, Previous
   and Next move to two lines when they must, and the Hebrew and Greek sheet scrolls as a whole.
 
+- **Berea remembers your place in a reading.** A starter reading opens where you left off, gets a
+  tick when you reach the end, and its part and its notebook say how many you have read (such as
+  "1 of 4 read"). Notes shows "Continue reading" for the one you opened last and have not finished.
+  This is kept on your device only and is not in backups.
+
 - **Starter readings open in parts.** A Summa article opens with "On the contrary" and "I answer
   that", and the Objections and Replies folded under a count, so the page is not one wall of text.
   A bar at the top shows which part you are in and how far down you are, and a Sections button

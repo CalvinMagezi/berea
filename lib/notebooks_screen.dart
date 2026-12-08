@@ -520,7 +520,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: store,
+    listenable: Listenable.merge([store, ?store.progress]),
     builder: (context, _) {
       final notebook = store.notebook(notebookId);
       if (notebook == null) {
@@ -996,7 +996,8 @@ class _NotebookScreenState extends State<NotebookScreen> {
         if (part.isNotEmpty) {
           out.add(
             InkWell(
-              onTap: () => setState(() => _toggled.contains(key) ? _toggled.remove(key) : _toggled.add(key)),
+              onTap: () =>
+                  setState(() => _toggled.contains(key) ? _toggled.remove(key) : _toggled.add(key)),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
                 child: Row(
@@ -1007,6 +1008,14 @@ class _NotebookScreenState extends State<NotebookScreen> {
                         style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                       ),
                     ),
+                    if (_readIn(rows.map((r) => r.$1)) case final read when read > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Text(
+                          '$read of ${rows.length} read',
+                          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                        ),
+                      ),
                     Icon(
                       open ? Icons.expand_less : Icons.expand_more,
                       color: scheme.onSurfaceVariant,
@@ -1052,12 +1061,18 @@ class _NotebookScreenState extends State<NotebookScreen> {
                 ),
               ),
             ),
+            if (store.progress?.finished(r) ?? false)
+              Icon(Icons.check, size: 18, color: scheme.primary, semanticLabel: 'Read'),
             _readingMenu(context, r),
           ],
         ),
       ),
     );
   }
+
+  /// How many of [readings] the reader has finished.
+  int _readIn(Iterable<NotebookSource> readings) =>
+      readings.where((r) => store.progress?.finished(r) ?? false).length;
 
   /// Who wrote a starter text, when, and where the text is from: once, not on every reading.
   Future<void> _aboutAuthor(BuildContext context, StarterOrigin o) => showDialog<void>(

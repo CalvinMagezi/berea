@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:berea/app_state.dart';
 import 'package:berea/notebook_store.dart';
 import 'package:berea/notebooks_screen.dart';
+import 'package:berea/notes_screen.dart';
 import 'package:berea/reading_view.dart';
 import 'package:berea/starter_notebooks.dart';
 import 'package:berea/theme.dart';
@@ -259,6 +260,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('starter-source')), findsOneWidget);
     expect(find.text('Sections'), findsNothing);
+  });
+
+  Future<void> readToEnd(WidgetTester tester) async {
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -6000));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('reading to the end ticks it in the outline and counts it in its part', (
+    tester,
+  ) async {
+    final nb = await addAndWait('aquinas-theological-virtues');
+    final r = reading(nb, 'I-II, Q. 62, Art. 1');
+    expect(s.notebooks.progress!.finished(r), isFalse);
+    await open(tester, r);
+    await readToEnd(tester);
+    expect(s.notebooks.progress!.finished(r), isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: bereaTheme(Brightness.light),
+        home: NotebookScreen(state: s, notebookId: nb),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 4 read'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+  });
+
+  testWidgets('Notes offers Continue reading for an unfinished reading, then not', (tester) async {
+    final nb = await addAndWait('aquinas-theological-virtues');
+    final r = reading(nb, 'I-II, Q. 62, Art. 2');
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> notes() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: bereaTheme(Brightness.light),
+          home: NotesScreen(state: s),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await notes();
+    expect(find.text('CONTINUE READING'), findsNothing);
+
+    await open(tester, r);
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(s.notebooks.progress!.finished(r), isFalse);
+    await notes();
+    expect(find.text('CONTINUE READING'), findsOneWidget);
+    expect(text('Art. 2'), findsOneWidget);
+    expect(text('Thomas Aquinas · Summa Theologiae · I-II, Q. 62'), findsOneWidget);
+    await tester.tap(text('Art. 2'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SourceScreen), findsOneWidget);
+
+    await readToEnd(tester);
+    expect(s.notebooks.progress!.finished(r), isTrue);
+    await notes();
+    expect(find.text('CONTINUE READING'), findsNothing);
+    expect(text('1 of 4 read'), findsOneWidget, reason: 'the notebook row counts it');
+  });
+
+  testWidgets('a reading opened again resumes where the reader got to', (tester) async {
+    final nb = await addAndWait('aquinas-theological-virtues');
+    final r = reading(nb, 'I-II, Q. 62, Art. 3');
+    await open(tester, r);
+    await tester.tap(text('Objections  3'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    final first = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
+    expect(first, greaterThan(100));
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, r);
+    final again = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
+    expect(again, greaterThan(0), reason: 'it opens part way down, not at the top');
   });
 
   for (final scale in [1.0, 1.75]) {
