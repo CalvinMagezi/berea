@@ -7,6 +7,14 @@
   Hebrew and Greek sheet used to run out of room. The bar and the cards now grow with the text, Previous
   and Next move to two lines when they must, and the Hebrew and Greek sheet scrolls as a whole.
 
+- **Starter readings open in parts.** A Summa article opens with "On the contrary" and "I answer
+  that", and the Objections and Replies folded under a count, so the page is not one wall of text.
+  A bar at the top shows which part you are in and how far down you are, and a Sections button
+  jumps between parts. The Fathers open as numbered paragraphs with the source's own numbers in the
+  margin and a Paragraphs list to jump by. Every heading is the one the source prints. Who wrote
+  it, the translation, the CCEL credit and the link are behind "Source details", and "Next reading"
+  at the foot goes to the next reading in the notebook.
+
 - **A notebook is an outline.** The counts line and the Everything, Notes and Readings tabs are
   gone. A notebook shows its whole title, then Scripture, Your notes and Readings, each with its
   count. Notes are filled cards, Bible passages have a rule beside them, and readings are plain

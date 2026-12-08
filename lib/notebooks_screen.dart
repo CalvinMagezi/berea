@@ -11,6 +11,7 @@ import 'confirm.dart';
 import 'keep_sheet.dart';
 import 'note_dialog.dart';
 import 'notebook_store.dart';
+import 'reading_view.dart';
 import 'starter_notebook_screen.dart';
 import 'starter_notebooks.dart';
 import 'study_packet_screen.dart';
@@ -1357,11 +1358,21 @@ class SourceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A reading from a starter notebook opens as a page read in parts, unless an answer cited one
+    // of its sections, which opens the section view at that section.
+    final starter = StarterOrigin.parse(source.origin);
+    if (starter != null && focusOrdinal == null) {
+      return StructuredReading(
+        key: ValueKey(source.id),
+        store: store,
+        source: source,
+        origin: starter,
+        embedded: embedded,
+      );
+    }
     final chunks = store.sourceChunks(source.id);
     final at = chunks.indexWhere((c) => c.ordinal == focusOrdinal);
     final focus = at < 0 ? 0 : at;
-    // A reading from a starter notebook says who wrote it above its first section.
-    final starter = StarterOrigin.parse(source.origin);
     final header = starter == null
         ? null
         : StarterSourceHeader(origin: starter, title: source.title);
