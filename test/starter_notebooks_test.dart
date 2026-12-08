@@ -107,6 +107,70 @@ void main() {
     expect(StarterOrigin.parse('starter:x|too|few'), isNull);
   });
 
+  group('where a reading sits in its work', () {
+    test('a Summa article splits into part, locator and the question, word for word', () {
+      final p = readingPlace(
+        'Summa Theologiae, I-II, Q. 62, Art. 1: Whether there are any theological virtues?',
+        'I-II, Q. 62, Art. 1: Whether there are any theological virtues?',
+      );
+      expect(p.work, 'Summa Theologiae');
+      expect(p.part, 'I-II, Q. 62');
+      expect(p.locator, 'Art. 1');
+      expect(p.heading, 'Whether there are any theological virtues?');
+    });
+
+    test('a bracketed word after the article stays with the locator', () {
+      final p = readingPlace(
+        'Summa Theologiae, II-II, Q. 47, Art. 1 (prudence): Whether prudence is in the cognitive part?',
+        'II-II, Q. 47, Art. 1 (prudence): Whether prudence is in the cognitive part?',
+      );
+      expect(p.part, 'II-II, Q. 47');
+      expect(p.locator, 'Art. 1 (prudence)');
+      expect(p.heading, startsWith('Whether prudence'));
+    });
+
+    test('a colon inside the question does not move the split', () {
+      final p = readingPlace(
+        "Summa Theologiae, II-II, Q. 4, Art. 1: Whether this is a fitting definition of faith: 'Faith is the substance'?",
+        "II-II, Q. 4, Art. 1: Whether this is a fitting definition of faith: 'Faith is the substance'?",
+      );
+      expect(p.locator, 'Art. 1');
+      expect(p.heading, startsWith('Whether this is a fitting definition of faith:'));
+    });
+
+    test('chapters have a locator and the bracketed petition as heading, and no part', () {
+      final p = readingPlace(
+        "On the Lord's Prayer, chapters 25 to 27 (Lead us not into temptation, and the close)",
+        'chapters 25 to 27 (Lead us not into temptation, and the close)',
+      );
+      expect(p.work, "On the Lord's Prayer");
+      expect(p.part, '');
+      expect(p.locator, 'chapters 25 to 27');
+      expect(p.heading, 'Lead us not into temptation, and the close');
+    });
+
+    test('a bare chapter is just a locator', () {
+      final p = readingPlace('Enchiridion on Faith, Hope and Love, chapter 8', 'chapter 8');
+      expect(p.work, 'Enchiridion on Faith, Hope and Love');
+      expect(p.locator, 'chapter 8');
+      expect(p.heading, '');
+    });
+
+    test('every shipped reading splits, and no word is lost or added', () {
+      for (final n in shipped()) {
+        for (final r in n.readings) {
+          final p = readingPlace(r.title, r.section);
+          expect(p.work, r.work, reason: r.title);
+          final rebuilt = [if (p.part.isNotEmpty) p.part, p.locator, p.heading].join(' ');
+          // Every word of the part, locator and heading comes from the section, in order.
+          final words = rebuilt.split(RegExp(r'[\s,:()]+')).where((w) => w.isNotEmpty).toList();
+          final source = r.section.split(RegExp(r'[\s,:()]+')).where((w) => w.isNotEmpty).toList();
+          expect(words, source, reason: r.title);
+        }
+      }
+    });
+  });
+
   if (needsBibleText case final why?) {
     test('these tests open the Bible text', () {}, skip: why);
     return;
@@ -259,6 +323,98 @@ void main() {
     expect(s.notebooks.notebooks(), hasLength(1));
     expect(find.text('Added'), findsOneWidget);
   });
+
+  Future<int> addAndWait(String id) async {
+    final starter = shipped().firstWhere((n) => n.id == id);
+    late int nb;
+    await TestWidgetsFlutterBinding.instance.runAsync(() async {
+      nb = await addStarterNotebook(s, starter);
+      for (var i = 0; i < 300 && s.notebooks.pending.isNotEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    return nb;
+  }
+
+  testWidgets('a starter notebook is an outline: author and work once, then each article', (
+    tester,
+  ) async {
+    final nb = await addAndWait('aquinas-theological-virtues');
+    await pump(tester, NotebookScreen(state: s, notebookId: nb));
+    await tester.pumpAndSettle();
+    expect(find.text('Faith, hope and charity: why three (Aquinas)'), findsOneWidget);
+    expect(find.text('SCRIPTURE · 1'), findsOneWidget);
+    expect(find.text('1 Corinthians 13:13'), findsOneWidget);
+    expect(find.text('YOUR NOTES · 0'), findsOneWidget);
+    expect(find.text('READINGS · 4'), findsOneWidget);
+    // The author, the work and the part are said once; the articles differ only in their own words.
+    expect(find.text('Thomas Aquinas'), findsOneWidget);
+    expect(find.text('Summa Theologiae · Medieval'), findsOneWidget);
+    expect(find.text('I-II, Q. 62'), findsOneWidget);
+    for (final n in [1, 2, 3, 4]) {
+      expect(find.textContaining('Art. $n'), findsOneWidget);
+    }
+    expect(find.textContaining('Whether there are any theological virtues?'), findsOneWidget);
+    expect(find.textContaining('Summa Theologiae, I-II'), findsNothing);
+    expect(find.textContaining('READING ·'), findsNothing);
+    expect(find.textContaining('Thomas Aquinas · Medieval'), findsNothing);
+
+    // The era, dates and source are one tap away, not on every row.
+    expect(find.textContaining('not one of the early Fathers'), findsNothing);
+    await tester.tap(find.byTooltip('About Thomas Aquinas and this text'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1225 to 1274'), findsOneWidget);
+    expect(find.textContaining('not one of the early Fathers'), findsOneWidget);
+    expect(find.textContaining('ccel.org'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    // A row opens the reading.
+    await tester.tap(find.textContaining('Whether there are any theological virtues?'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SourceScreen), findsOneWidget);
+  });
+
+  testWidgets('a notebook of two writers has a heading for each, and a part folds', (tester) async {
+    final lp = await addAndWait('early-church-lords-prayer');
+    await pump(tester, NotebookScreen(state: s, notebookId: lp));
+    await tester.pumpAndSettle();
+    expect(find.text('SCRIPTURE · 2'), findsOneWidget);
+    expect(find.text('Tertullian'), findsOneWidget);
+    expect(find.text('Cyprian of Carthage'), findsOneWidget);
+    expect(find.text('chapters 1 to 9'), findsOneWidget);
+    expect(find.textContaining('chapters 8 to 11'), findsOneWidget);
+    expect(find.textContaining('Our Father'), findsOneWidget);
+
+    // A work with parts folds each part; the cardinal virtues has ten articles in six parts.
+    final cv = await addAndWait('aquinas-cardinal-virtues');
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, NotebookScreen(state: s, notebookId: cv));
+    await tester.pumpAndSettle();
+    expect(find.text('I-II, Q. 61'), findsOneWidget);
+    expect(find.textContaining('Art. 2'), findsOneWidget);
+    await tester.tap(find.text('I-II, Q. 61'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Whether there are four cardinal virtues?'), findsNothing);
+    expect(find.text('I-II, Q. 61'), findsOneWidget, reason: 'the part stays to open again');
+    await tester.tap(find.text('I-II, Q. 61'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Whether there are four cardinal virtues?'), findsOneWidget);
+  });
+
+  for (final scale in [1.0, 1.75]) {
+    testWidgets('a notebook outline lays out at 360 wide, text ${scale * 100}%', (tester) async {
+      for (final id in ['aquinas-cardinal-virtues', 'early-church-lords-prayer']) {
+        final nb = await addAndWait(id);
+        await pumpScaled(tester, NotebookScreen(state: s, notebookId: nb), scale);
+        expect(tester.takeException(), isNull, reason: id);
+        await tester.drag(find.byType(ListView), const Offset(0, -3000));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: id);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  }
 
   for (final scale in [1.0, 1.75]) {
     testWidgets('Notes and the catalogue lay out at 360 wide, text ${scale * 100}%', (

@@ -169,6 +169,51 @@ class StarterOrigin {
   String get shortLabel => '$author · ${eraName(era)}';
 }
 
+/// Where a starter reading sits in its work, cut at the source's own punctuation so that nothing
+/// is reworded: "I-II, Q. 62, Art. 1: Whether there are any theological virtues?" in
+/// "Summa Theologiae" is part "I-II, Q. 62", locator "Art. 1" and the question; "chapters 8 to 11
+/// (Our Father)" has no part, the locator "chapters 8 to 11" and the heading "Our Father".
+class ReadingPlace {
+  final String work;
+  final String part;
+  final String locator;
+  final String heading;
+  const ReadingPlace({
+    required this.work,
+    required this.part,
+    required this.locator,
+    required this.heading,
+  });
+}
+
+/// Reads a stored reading's [title] and the [section] its origin keeps. The work is the title
+/// without ", section".
+ReadingPlace readingPlace(String title, String section) {
+  final suffix = ', $section';
+  final work = title.endsWith(suffix) && title.length > suffix.length
+      ? title.substring(0, title.length - suffix.length)
+      : title;
+  var part = '';
+  var locator = section;
+  var heading = '';
+  final colon = section.indexOf(': ');
+  if (colon >= 0) {
+    heading = section.substring(colon + 2);
+    final head = section.substring(0, colon);
+    final comma = head.lastIndexOf(', ');
+    if (comma >= 0) {
+      part = head.substring(0, comma);
+      locator = head.substring(comma + 2);
+    } else {
+      locator = head;
+    }
+  } else if (RegExp(r'^(.*?) \((.*)\)$').firstMatch(section) case final m?) {
+    locator = m[1]!;
+    heading = m[2]!;
+  }
+  return ReadingPlace(work: work, part: part, locator: locator, heading: heading);
+}
+
 /// The notebook already made from [starter], or null. Found by what its readings say, so a
 /// renamed notebook is still found.
 Notebook? starterNotebookMade(AppState s, StarterNotebook starter) {
@@ -183,8 +228,7 @@ Notebook? starterNotebookMade(AppState s, StarterNotebook starter) {
 /// The ids of the starter notebooks the reader has already added, found in one pass.
 Set<String> addedStarterIds(AppState s) => {
   for (final n in s.notebooks.notebooks())
-    for (final r in s.notebooks.sources(n.id))
-      ?StarterOrigin.parse(r.origin)?.notebookId,
+    for (final r in s.notebooks.sources(n.id)) ?StarterOrigin.parse(r.origin)?.notebookId,
 };
 
 /// Makes [starter] a notebook of the reader's own, or opens the one made before: its Bible

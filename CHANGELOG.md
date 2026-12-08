@@ -7,6 +7,14 @@
   Hebrew and Greek sheet used to run out of room. The bar and the cards now grow with the text, Previous
   and Next move to two lines when they must, and the Hebrew and Greek sheet scrolls as a whole.
 
+- **A notebook is an outline.** The counts line and the Everything, Notes and Readings tabs are
+  gone. A notebook shows its whole title, then Scripture, Your notes and Readings, each with its
+  count. Notes are filled cards, Bible passages have a rule beside them, and readings are plain
+  rows, so the three kinds look different. Readings from a starter notebook sit under their author
+  and work once (for the Summa, by question, such as "I-II, Q. 62"), and each row shows only the
+  article and its question exactly as printed. Era, dates and source are one tap away under the
+  author's name instead of on every row. Pin and Remove moved into a menu on each reading.
+
 - **Notes is easier to scan.** Notebooks are a list with their whole titles, and a notebook made
   from a starter says "Starter" and what it holds (notes, passages, readings). The sideways row of
   cut-off cards is gone, and a starter you have added no longer shows a second time. The starter
