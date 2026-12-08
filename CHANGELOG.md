@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.7
+## 0.9.8
 
 - **Starter notebooks.** Notes now has a "Starter notebooks" row: seven notebooks that come with
   the app, built from quotations only. Thomas Aquinas (a medieval theologian, labelled as one, not
