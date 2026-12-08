@@ -163,11 +163,13 @@ class _TodayCardState extends State<TodayCard> {
                 style: scriptureStyle(context).copyWith(fontSize: 18, fontStyle: FontStyle.italic),
               ),
             ),
-            Row(
+            // A Wrap, so with large text the button drops under the reference instead of running
+            // off the card.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Text(daily.label, style: TextStyle(color: scheme.primary)),
-                ),
+                Text(daily.label, style: TextStyle(color: scheme.primary)),
                 TextButton(
                   onPressed: () => state.openInReader(daily),
                   child: const Text('Read in context'),
