@@ -131,6 +131,7 @@ scope read no verse text; a translation not stored in order is looked up row by 
 | STEPBible TAHOT and TAGNT | CC BY 4.0 | Every Hebrew and Greek word with transliteration, gloss, Strong's number and morphology |
 | STEPBible TBESH and TBESG | CC BY 4.0 | Hebrew and Greek lexicon keyed by Strong's |
 | OpenBible.info cross references | CC BY | Cross references ranked by votes |
+| CCEL texts in the starter notebooks (Thomas Aquinas, Summa Theologiae; Augustine, Cyprian and Tertullian in Schaff's Ante-Nicene and Nicene and Post-Nicene Fathers) | Public domain texts quoted from the [Christian Classics Ethereal Library](https://ccel.org); CCEL's files and formatting are its own and may not be sold | Seven notebooks of quoted readings, built by `tool/build_starter_notebooks.py` from CCEL files pinned by SHA-256 into `assets/starter_notebooks.json` (about 210 KB, 50 KB compressed). Each reading names its author, translation and link |
 | BSB translation tables | Public domain, with the BSB text ("Licensing is not required for any use", [berean.bible/licensing.htm](https://berean.bible/licensing.htm)) | Each English phrase of the BSB with its Strong's number (`bsb_tables.tsv`), pinned by SHA-256; word study uses it to find the exact Hebrew or Greek behind a pressed BSB word |
 
 | STEPBible TFLSJ | CC BY 4.0 | Optional full Greek lexicon pack (about 9 MB), downloaded only on request from the [`lexicon-1` release](https://github.com/CalvinMagezi/berea/releases/tag/lexicon-1) and checked by SHA-256 |

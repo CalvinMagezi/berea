@@ -8,6 +8,8 @@ import 'notebook_store.dart';
 import 'notebooks_screen.dart';
 import 'study_store.dart';
 import 'settings_sheet.dart';
+import 'starter_notebook_screen.dart';
+import 'starter_notebooks.dart';
 import 'theme.dart';
 
 /// Recent shows this many entries; older ones are in their notebooks.
@@ -189,6 +191,7 @@ class _NotesScreenState extends State<NotesScreen> {
             onNew: _newNotebook,
           ),
         ],
+        if (!_searching) _StarterRow(state: _s),
         const _Header('Recent'),
         if (recent.isEmpty)
           Padding(
@@ -262,7 +265,10 @@ class _NotesScreenState extends State<NotesScreen> {
   Widget _readingTile(NotebookSource r, Notebook nb) => LabelledTile(
     label: 'Reading · ${nb.title}',
     title: r.title,
-    detail: [r.kind.label, if (r.pinned) 'Always included'].join(' · '),
+    detail: [
+      StarterOrigin.parse(r.origin)?.shortLabel ?? r.kind.label,
+      if (r.pinned) 'Always included',
+    ].join(' · '),
     selected: _isSelected(r),
     onTap: () => _open(r),
   );
@@ -306,6 +312,57 @@ class _NotebookRow extends StatelessWidget {
       if (n.sourceCount > 0) plural(n.sourceCount, 'reading', 'readings'),
     ].join(' · ');
   }
+}
+
+/// Notebooks that come with the app: quoted readings from named works, such as Thomas Aquinas on
+/// faith, hope and charity, and early church writers on the Lord's Prayer. Tapping one shows what
+/// is in it and who chose it; adding it makes a notebook of the reader's own.
+class _StarterRow extends StatefulWidget {
+  final AppState state;
+  const _StarterRow({required this.state});
+
+  @override
+  State<_StarterRow> createState() => _StarterRowState();
+}
+
+class _StarterRowState extends State<_StarterRow> {
+  late final Future<List<StarterNotebook>> _starters = starterNotebooksLoader();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<StarterNotebook>>(
+    future: _starters,
+    builder: (context, snap) {
+      final starters = snap.data;
+      if (starters == null || starters.isEmpty) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _Header('Starter notebooks'),
+          SizedBox(
+            height: _cardHeight,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: [
+                for (final n in starters)
+                  _Card(
+                    icon: Icons.local_library_outlined,
+                    title: n.title,
+                    detail: '${plural(n.readings.length, 'reading', 'readings')} · ${n.eraLabel}',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => StarterNotebookScreen(state: widget.state, starter: n),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 class _Card extends StatelessWidget {

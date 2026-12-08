@@ -46,4 +46,5 @@ flutter:
   assets:
     - assets/berea.sqlite
     - assets/berea.sqlite.version
+    - assets/starter_notebooks.json
     - licenses/pdfium/
