@@ -7,6 +7,7 @@ import 'package:berea/notebook_store.dart';
 import 'package:berea/notebooks_screen.dart';
 import 'package:berea/study_packet_screen.dart';
 import 'package:berea/notes_screen.dart';
+import 'package:berea/starter_notebooks.dart';
 import 'package:berea/study_store.dart';
 import 'package:berea/theme.dart';
 import 'package:berea_harness/berea_harness.dart';
@@ -39,6 +40,8 @@ void main() {
 
   /// Every test starts with no notebooks, notes or study pages.
   setUp(() {
+    // These tests count what is on screen; the starter notebooks have tests of their own.
+    starterNotebooksLoader = () async => const [];
     s.study.db.execute('DELETE FROM notes');
     s.study.db.execute('DELETE FROM study_pages');
     s.prefs.remove(lastKeptNotebookKey);

@@ -11,6 +11,8 @@ import 'confirm.dart';
 import 'keep_sheet.dart';
 import 'note_dialog.dart';
 import 'notebook_store.dart';
+import 'starter_notebook_screen.dart';
+import 'starter_notebooks.dart';
 import 'study_packet_screen.dart';
 import 'study_page_screen.dart';
 import 'study_store.dart';
@@ -32,6 +34,11 @@ const notesWideBreakpoint = 760.0;
 const notesWideListWidth = 400.0;
 const _detailTitleSize = 26.0;
 const _detailPadding = 24.0;
+
+/// What a reading is called in a list: "Classic work" for a reading from a starter notebook, else
+/// its kind.
+String readingKindLabel(NotebookSource r) =>
+    StarterOrigin.parse(r.origin) != null ? 'Classic work' : r.kind.label;
 
 IconData kindIcon(SourceKind k) => switch (k) {
   SourceKind.text => Icons.notes,
@@ -723,11 +730,12 @@ class _NotebookScreenState extends State<NotebookScreen> {
       return '$translation · ${plural(verses, 'verse', 'verses')}';
     }
     if (r.kind == SourceKind.commentary) return 'From the installed commentaries';
+    if (StarterOrigin.parse(r.origin) case final o?) return o.shortLabel;
     return plural(r.chunkCount, 'section', 'sections');
   }
 
   Widget _readingTile(BuildContext context, NotebookSource r) => LabelledTile(
-    label: 'Reading · ${r.kind.label}',
+    label: 'Reading · ${readingKindLabel(r)}',
     title: _passage(r)?.$1.label ?? r.title,
     detail: [_readingDetail(r), if (r.pinned) 'Always included'].join(' · '),
     trailing: Row(
@@ -1036,6 +1044,11 @@ class SourceScreen extends StatelessWidget {
     final chunks = store.sourceChunks(source.id);
     final at = chunks.indexWhere((c) => c.ordinal == focusOrdinal);
     final focus = at < 0 ? 0 : at;
+    // A reading from a starter notebook says who wrote it above its first section.
+    final starter = StarterOrigin.parse(source.origin);
+    final header = starter == null
+        ? null
+        : StarterSourceHeader(origin: starter, title: source.title);
     Widget item(int i) => _SectionView(
       chunk: chunks[i],
       showPage:
@@ -1059,8 +1072,8 @@ class SourceScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (_, i) => item(focus - 1 - i),
-                    childCount: focus,
+                    (_, i) => focus - 1 - i < 0 ? header! : item(focus - 1 - i),
+                    childCount: focus + (focus > 0 && header != null ? 1 : 0),
                   ),
                 ),
               ),
@@ -1069,8 +1082,10 @@ class SourceScreen extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(20, focus == 0 ? 12 : 0, 20, 32),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (_, i) => item(focus + i),
-                    childCount: chunks.length - focus,
+                    (_, i) => focus == 0 && header != null
+                        ? (i == 0 ? header : item(i - 1))
+                        : item(focus + i),
+                    childCount: chunks.length - focus + (focus == 0 && header != null ? 1 : 0),
                   ),
                 ),
               ),

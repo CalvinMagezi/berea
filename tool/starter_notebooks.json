@@ -1,0 +1,166 @@
+{
+  "about": "What goes into the starter notebooks. tool/build_starter_notebooks.py reads this file and CCEL's ThML files and writes assets/starter_notebooks.json. Nothing in a reading is written by Berea: each is the text of one named division of a CCEL file, whole (or, where 'chapters' or 'from_p' is given, the chapters or paragraphs named). The choice of divisions is the selector's, and each notebook says so.",
+  "selector": "Chosen by Berea's maintainer, not by CCEL or by the authors.",
+  "inputs": {
+    "summa": {
+      "url": "https://ccel.org/ccel/aquinas/summa.xml",
+      "sha256": "550eb0b0758f119dfe50346e43072026e8c3070d806d4942025525fb24fb7f5b"
+    },
+    "anf03": {
+      "url": "https://ccel.org/ccel/schaff/anf03.xml",
+      "sha256": "a6eee75d691b7a3dfe045bb2998ad01c7f1b5c17d46ec58606678e7aeea82a35"
+    },
+    "anf05": {
+      "url": "https://ccel.org/ccel/schaff/anf05.xml",
+      "sha256": "a0623805b4c825198bf4542a4976c58f755808a531fb72b7cb481633ebb59744"
+    },
+    "npnf103": {
+      "url": "https://ccel.org/ccel/schaff/npnf103.xml",
+      "sha256": "410f240f8105bb6097316a54a867fa5a4ae02c0d3d03606aefc2df71f5bfc455"
+    }
+  },
+  "works": {
+    "summa": {
+      "input": "summa",
+      "author": "Thomas Aquinas",
+      "years": "1225 to 1274",
+      "era": "medieval",
+      "work": "Summa Theologiae",
+      "translation": "Fathers of the English Dominican Province (Benziger edition, as on CCEL)",
+      "urlBase": "https://ccel.org/ccel/aquinas/summa"
+    },
+    "tertullian-prayer": {
+      "input": "anf03",
+      "author": "Tertullian",
+      "years": "about 155 to about 220",
+      "era": "early church",
+      "work": "On Prayer",
+      "translation": "S. Thelwall, in Ante-Nicene Fathers vol. 3 (as on CCEL)",
+      "urlBase": "https://ccel.org/ccel/schaff/anf03"
+    },
+    "cyprian-prayer": {
+      "input": "anf05",
+      "author": "Cyprian of Carthage",
+      "years": "about 200 to 258",
+      "era": "early church",
+      "work": "On the Lord's Prayer",
+      "translation": "Ante-Nicene Fathers vol. 5 (as on CCEL)",
+      "urlBase": "https://ccel.org/ccel/schaff/anf05"
+    },
+    "augustine-enchiridion": {
+      "input": "npnf103",
+      "author": "Augustine of Hippo",
+      "years": "354 to 430",
+      "era": "early church",
+      "work": "Enchiridion on Faith, Hope and Love",
+      "translation": "J. F. Shaw, in Nicene and Post-Nicene Fathers, series 1, vol. 3 (as on CCEL)",
+      "urlBase": "https://ccel.org/ccel/schaff/npnf103"
+    }
+  },
+  "notebooks": [
+    {
+      "id": "aquinas-theological-virtues",
+      "title": "Faith, hope and charity: why three (Aquinas)",
+      "about": "Four articles of Thomas Aquinas's Summa Theologiae (First Part of the Second Part, Question 62) on what makes faith, hope and charity theological. Aquinas is a medieval theologian, not one of the early Fathers.",
+      "passages": ["1 Corinthians 13:13"],
+      "readings": [
+        {"work": "summa", "div": "FS_Q62_A1", "cite": "I-II, Q. 62, Art. 1"},
+        {"work": "summa", "div": "FS_Q62_A2", "cite": "I-II, Q. 62, Art. 2"},
+        {"work": "summa", "div": "FS_Q62_A3", "cite": "I-II, Q. 62, Art. 3"},
+        {"work": "summa", "div": "FS_Q62_A4", "cite": "I-II, Q. 62, Art. 4"}
+      ]
+    },
+    {
+      "id": "aquinas-faith",
+      "title": "Faith (Aquinas)",
+      "about": "Six articles of Thomas Aquinas's Summa Theologiae on faith: its object, what it is to believe, its definition, and its place among the virtues. Aquinas is a medieval theologian, not one of the early Fathers.",
+      "passages": ["Hebrews 11:1-3"],
+      "readings": [
+        {"work": "summa", "div": "SS_Q1_A1", "cite": "II-II, Q. 1, Art. 1"},
+        {"work": "summa", "div": "SS_Q2_A1", "cite": "II-II, Q. 2, Art. 1"},
+        {"work": "summa", "div": "SS_Q4_A1", "cite": "II-II, Q. 4, Art. 1"},
+        {"work": "summa", "div": "SS_Q4_A3", "cite": "II-II, Q. 4, Art. 3"},
+        {"work": "summa", "div": "SS_Q4_A5", "cite": "II-II, Q. 4, Art. 5"},
+        {"work": "summa", "div": "SS_Q4_A7", "cite": "II-II, Q. 4, Art. 7"}
+      ]
+    },
+    {
+      "id": "aquinas-hope",
+      "title": "Hope (Aquinas)",
+      "about": "Seven articles of Thomas Aquinas's Summa Theologiae on hope: whether it is a virtue, its object, its certainty, its order with faith and charity, and despair. Aquinas is a medieval theologian, not one of the early Fathers.",
+      "passages": ["Romans 8:24-25"],
+      "readings": [
+        {"work": "summa", "div": "SS_Q17_A1", "cite": "II-II, Q. 17, Art. 1"},
+        {"work": "summa", "div": "SS_Q17_A2", "cite": "II-II, Q. 17, Art. 2"},
+        {"work": "summa", "div": "SS_Q17_A5", "cite": "II-II, Q. 17, Art. 5"},
+        {"work": "summa", "div": "SS_Q17_A7", "cite": "II-II, Q. 17, Art. 7"},
+        {"work": "summa", "div": "SS_Q17_A8", "cite": "II-II, Q. 17, Art. 8"},
+        {"work": "summa", "div": "SS_Q18_A4", "cite": "II-II, Q. 18, Art. 4"},
+        {"work": "summa", "div": "SS_Q20_A1", "cite": "II-II, Q. 20, Art. 1"}
+      ]
+    },
+    {
+      "id": "aquinas-charity",
+      "title": "Charity (Aquinas)",
+      "about": "Seven articles of Thomas Aquinas's Summa Theologiae on charity: whether it is friendship, whether it is a virtue, its rank among the virtues, and whom it loves. Aquinas is a medieval theologian, not one of the early Fathers.",
+      "passages": ["1 Corinthians 13:1-13"],
+      "readings": [
+        {"work": "summa", "div": "SS_Q23_A1", "cite": "II-II, Q. 23, Art. 1"},
+        {"work": "summa", "div": "SS_Q23_A3", "cite": "II-II, Q. 23, Art. 3"},
+        {"work": "summa", "div": "SS_Q23_A6", "cite": "II-II, Q. 23, Art. 6"},
+        {"work": "summa", "div": "SS_Q23_A7", "cite": "II-II, Q. 23, Art. 7"},
+        {"work": "summa", "div": "SS_Q23_A8", "cite": "II-II, Q. 23, Art. 8"},
+        {"work": "summa", "div": "SS_Q25_A1", "cite": "II-II, Q. 25, Art. 1"},
+        {"work": "summa", "div": "SS_Q25_A8", "cite": "II-II, Q. 25, Art. 8"}
+      ]
+    },
+    {
+      "id": "aquinas-cardinal-virtues",
+      "title": "The four cardinal virtues (Aquinas)",
+      "about": "Articles of Thomas Aquinas's Summa Theologiae on why four virtues are called cardinal, and on prudence, justice, fortitude and temperance each in turn. Aquinas is a medieval theologian, not one of the early Fathers.",
+      "passages": [],
+      "readings": [
+        {"work": "summa", "div": "FS_Q61_A1", "cite": "I-II, Q. 61, Art. 1"},
+        {"work": "summa", "div": "FS_Q61_A2", "cite": "I-II, Q. 61, Art. 2"},
+        {"work": "summa", "div": "SS_Q47_A1", "cite": "II-II, Q. 47, Art. 1 (prudence)"},
+        {"work": "summa", "div": "SS_Q47_A4", "cite": "II-II, Q. 47, Art. 4 (prudence)"},
+        {"work": "summa", "div": "SS_Q58_A1", "cite": "II-II, Q. 58, Art. 1 (justice)"},
+        {"work": "summa", "div": "SS_Q58_A12", "cite": "II-II, Q. 58, Art. 12 (justice)"},
+        {"work": "summa", "div": "SS_Q123_A1", "cite": "II-II, Q. 123, Art. 1 (fortitude)"},
+        {"work": "summa", "div": "SS_Q123_A6", "cite": "II-II, Q. 123, Art. 6 (fortitude)"},
+        {"work": "summa", "div": "SS_Q141_A1", "cite": "II-II, Q. 141, Art. 1 (temperance)"},
+        {"work": "summa", "div": "SS_Q141_A7", "cite": "II-II, Q. 141, Art. 7 (temperance)"}
+      ]
+    },
+    {
+      "id": "augustine-faith-hope-love",
+      "title": "Faith, hope and love (Augustine)",
+      "about": "Chapters of Augustine's Enchiridion, a handbook on faith, hope and love: how God is worshipped by the three, how faith and hope differ, hope as the Lord's Prayer, and love as the end of the commandments. Augustine is one of the early Fathers.",
+      "passages": ["1 Corinthians 13:13"],
+      "readings": [
+        {"work": "augustine-enchiridion", "div": "iv.ii.v", "cite": "chapter 3"},
+        {"work": "augustine-enchiridion", "div": "iv.ii.ix", "cite": "chapter 7"},
+        {"work": "augustine-enchiridion", "div": "iv.ii.x", "cite": "chapter 8"},
+        {"work": "augustine-enchiridion", "div": "iv.ii.cxvi", "cite": "chapter 114"},
+        {"work": "augustine-enchiridion", "div": "iv.ii.cxix", "cite": "chapter 117"},
+        {"work": "augustine-enchiridion", "div": "iv.ii.cxxiii", "cite": "chapter 121"}
+      ]
+    },
+    {
+      "id": "early-church-lords-prayer",
+      "title": "The Lord's Prayer: Tertullian and Cyprian",
+      "about": "Two early treatises on the Lord's Prayer, Tertullian's On Prayer and Cyprian's On the Lord's Prayer, each going through the prayer clause by clause. Both are early church writers.",
+      "passages": ["Matthew 6:9-13", "Luke 11:2-4"],
+      "readings": [
+        {"work": "tertullian-prayer", "divs": ["vi.iv.i", "vi.iv.ii", "vi.iv.iii", "vi.iv.iv", "vi.iv.v", "vi.iv.vi", "vi.iv.vii", "vi.iv.viii", "vi.iv.ix"], "from_p": "vi.iv.i-p5", "cite": "chapters 1 to 9", "url": "vi.iv"},
+        {"work": "cyprian-prayer", "div": "iv.v.iv", "chapters": [8, 11], "cite": "chapters 8 to 11 (Our Father)"},
+        {"work": "cyprian-prayer", "div": "iv.v.iv", "chapters": [12, 12], "cite": "chapter 12 (Hallowed be Thy name)"},
+        {"work": "cyprian-prayer", "div": "iv.v.iv", "chapters": [13, 13], "cite": "chapter 13 (Thy kingdom come)"},
+        {"work": "cyprian-prayer", "div": "iv.v.iv", "chapters": [14, 17], "cite": "chapters 14 to 17 (Thy will be done)"},
+        {"work": "cyprian-prayer", "div": "iv.v.iv", "chapters": [18, 21], "cite": "chapters 18 to 21 (Give us this day our daily bread)"},
+        {"work": "cyprian-prayer", "div": "iv.v.iv", "chapters": [22, 24], "cite": "chapters 22 to 24 (Forgive us our debts)"},
+        {"work": "cyprian-prayer", "div": "iv.v.iv", "chapters": [25, 27], "cite": "chapters 25 to 27 (Lead us not into temptation, and the close)"}
+      ]
+    }
+  ]
+}

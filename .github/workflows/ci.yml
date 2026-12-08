@@ -20,7 +20,7 @@ jobs:
       - run: bash tool/guard_no_model.sh
       - run: python3 tool/guard_strings.py
       - run: python3 tool/guard_scripture_type.py
-      - run: python3 -m unittest tool/test_data_packs.py
+      - run: python3 -m unittest tool/test_data_packs.py tool/test_starter_notebooks.py
       - run: dart analyze --fatal-infos
         working-directory: packages/harness
       - run: dart run bin/build_bsb_only_db.dart --out ../../assets/berea.sqlite

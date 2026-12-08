@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.7
+
+- **Starter notebooks.** Notes now has a "Starter notebooks" row: seven notebooks that come with
+  the app, built from quotations only. Thomas Aquinas (a medieval theologian, labelled as one, not
+  as an early Father) on faith, on hope, on charity, on why those three are called theological and
+  on the four cardinal virtues, each article of the Summa Theologiae quoted whole; Augustine's
+  Enchiridion on faith, hope and love; and Tertullian and Cyprian on the Lord's Prayer. Tap one to see what is in it and who chose it, then "Add to my notebooks"
+  makes a notebook of your own, with the Bible passages in your reading translation first. Every
+  reading opens with its author and dates, whether they are early church or medieval, the
+  translation, a note that the text comes from the Christian Classics Ethereal Library, and a link to
+  the full text you can copy. Nothing is written for you and nothing is downloaded: the notebooks are
+  about 50 KB inside the app. CCEL is now credited under Licences and sources.
+
 ## 0.9.6
 
 - **Explain starts with an answer card.** Pick words and the top of the sheet now says what they

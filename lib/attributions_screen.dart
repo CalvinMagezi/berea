@@ -24,6 +24,14 @@ const builtInSources = [
   ),
   DataSource('Cross references', 'CC BY', 'OpenBible.info'),
   DataSource(
+    'Starter notebooks: Thomas Aquinas, Augustine, Cyprian and Tertullian',
+    'Public domain texts, quoted whole from CCEL’s files; the files themselves are CCEL’s',
+    'Christian Classics Ethereal Library, ccel.org (Summa Theologiae, Fathers of the English '
+        'Dominican Province; Ante-Nicene and Nicene and Post-Nicene Fathers, ed. Philip Schaff). '
+        'CCEL does not allow its files or formatting to be sold, and Berea does not sell them. '
+        'Donations to CCEL are welcome.',
+  ),
+  DataSource(
     'Daily inner building',
     'Written by Calvin Magezi, who includes it in Berea; no licence asked',
     'Condensed from his reconfiguration of Venerable Mary of Jesus of Agreda’s The Mystical City of God',
