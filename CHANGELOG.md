@@ -1,5 +1,12 @@
 # Changelog
 
+## Next
+
+- **Large text fits everywhere.** At the largest text size (175%) on a small phone, the bar of
+  places along the foot, the notebook cards in Notes, Previous and Next under a chapter, and the
+  Hebrew and Greek sheet used to run out of room. The bar and the cards now grow with the text, Previous
+  and Next move to two lines when they must, and the Hebrew and Greek sheet scrolls as a whole.
+
 ## 0.9.8
 
 - **Starter notebooks.** Notes now has a "Starter notebooks" row: seven notebooks that come with

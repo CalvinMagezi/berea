@@ -16,6 +16,21 @@ import 'theme.dart';
 const recentLimit = 50;
 const _cardWidth = 140.0;
 const _cardHeight = 116.0;
+
+/// A card holds a two-line title and one line of detail, about this many pixels of text at the
+/// default size; the card grows with the reader's text size by however much that text does.
+const _cardTextHeight = 56.0;
+
+double _cardHeightOf(BuildContext context) {
+  final scaler = MediaQuery.textScalerOf(context);
+  return _cardHeight + scaler.scale(_cardTextHeight) - _cardTextHeight;
+}
+
+/// Wider as the text grows, so a title keeps its two lines.
+double _cardWidthOf(BuildContext context) {
+  final scaler = MediaQuery.textScalerOf(context);
+  return _cardWidth + (scaler.scale(14) - 14) * 5;
+}
 const _cardRadius = 14.0;
 const _refsShown = 2;
 
@@ -289,7 +304,7 @@ class _NotebookRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: _cardHeight,
+    height: _cardHeightOf(context),
     child: ListView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -339,7 +354,7 @@ class _StarterRowState extends State<_StarterRow> {
         children: [
           const _Header('Starter notebooks'),
           SizedBox(
-            height: _cardHeight,
+            height: _cardHeightOf(context),
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -384,7 +399,7 @@ class _Card extends StatelessWidget {
           borderRadius: BorderRadius.circular(_cardRadius),
           onTap: onTap,
           child: SizedBox(
-            width: _cardWidth,
+            width: _cardWidthOf(context),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
