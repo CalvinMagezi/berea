@@ -1,7 +1,7 @@
 name: berea
 description: "An offline Bible reader and study tool. Scripture first."
 publish_to: 'none'
-version: 0.9.7+907
+version: 0.9.8+908
 
 environment:
   sdk: ^3.13.0
