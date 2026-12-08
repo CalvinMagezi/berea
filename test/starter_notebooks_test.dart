@@ -468,6 +468,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await pump(tester, SourceScreen(store: s.notebooks, source: reading));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Thomas Aquinas · Medieval', findRichText: true), findsOneWidget);
+    await tester.tap(find.text('Source details'));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('starter-source')), findsOneWidget);
     expect(find.textContaining('Thomas Aquinas, 1225 to 1274'), findsOneWidget);
     expect(find.textContaining('not one of the early Fathers'), findsOneWidget);
