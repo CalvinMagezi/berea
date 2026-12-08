@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## Next
+
+- **Large text fits everywhere.** At the largest text size (175%) on a small phone, the bar of
+  places along the foot, the notebook cards in Notes, Previous and Next under a chapter, and the
+  Hebrew and Greek sheet used to run out of room. The bar and the cards now grow with the text, Previous
+  and Next move to two lines when they must, and the Hebrew and Greek sheet scrolls as a whole.
 
 - **A notebook is an outline.** The counts line and the Everything, Notes and Readings tabs are
   gone. A notebook shows its whole title, then Scripture, Your notes and Readings, each with its
